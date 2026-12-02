@@ -120,6 +120,7 @@ static void apiLive() {
   o += ",\"file\":"; jstr(o, app.bkFile);
   o += ",\"msg\":"; jstr(o, app.bkMsg);
   o += "},\"logo\":"; o += app.hasLogo ? "true" : "false";
+  o += ",\"wb\":"; o += app.wbMv;          // IO35 pin voltage in mV (wideband input)
   o += ",\"up\":"; o += millis() / 1000;
   o += '}';
   server->sendHeader("Cache-Control", "no-store");
@@ -330,7 +331,8 @@ void webStart() {
   server = new WebServer(80);
   server->on("/", HTTP_GET, []() {
     server->sendHeader("Cache-Control", "no-cache");
-    server->send_P(200, "text/html; charset=utf-8", webPage);
+    server->sendHeader("Content-Encoding", "gzip");
+    server->send_P(200, "text/html; charset=utf-8", (const char *)webPageGz, webPageGzLen);
   });
   server->on("/api/live", HTTP_GET, apiLive);
   server->on("/api/dtc", HTTP_GET, apiDtc);

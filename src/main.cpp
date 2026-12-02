@@ -428,7 +428,18 @@ static void makeDemo() {
   e.updatedMs = millis();
 }
 
+// Wideband AFR controller output (0-5 V through a divider) on IO35, the free
+// input-only pin on the CYD's P3 connector. Smoothed; the phone app scales it.
+#define WB_PIN 35
+static void readWideband() {
+  static float f = -1;
+  float mv = analogReadMilliVolts(WB_PIN);
+  f = f < 0 ? mv : f * 0.7f + mv * 0.3f;
+  app.wbMv = (uint16_t)f;
+}
+
 static void pollEcu() {
+  readWideband();
   if (app.set.demo) { app.link = LINK_DEMO; makeDemo(); app.liveHz = 12; app.liveRawLen = 0; return; }
   static uint32_t lastTry = 0;
   static int fails = 0;
@@ -575,6 +586,7 @@ void setup() {
   ledcAttachPin(TFT_BL, BL_CH);
   actApplyBrightness();
   touchBegin();
+  pinMode(WB_PIN, INPUT);
   kline.begin(app.set.invTx);
   actSdInit();                       // mount the card (VSPI) if present
   bool liteLogo = false;

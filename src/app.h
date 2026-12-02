@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 #define BRAND_NAME "อู่ช่างวัตร ฟรีดอม"
-#define FW_VERSION "0.8.2"
+#define FW_VERSION "0.9.0"
 
 #ifndef PANEL_NAME
 #define PANEL_NAME "SIM"
@@ -119,6 +119,7 @@ struct App {
   uint8_t  liveRaw[64];             // last good table-0x11 frame, for the detailed view
   uint8_t  liveRawLen = 0;
   uint16_t liveHz = 0;              // good live-data reads per second
+  uint16_t wbMv = 0;                // IO35 analog input (wideband AFR), mV at the pin
   // ECU table backup (read-only scan of tables 0x00..0xFF to the SD card)
   bool     bkActive = false;
   int      bkTable = 0;             // next table to read

@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1119">
+<title>อู่ช่างวัตร ฟรีดอม</title>
+<!-- Phone web app for the Honda K-Line smart gauge. Edit this file, the build
+     (tools/build_web.py) gzips it into src/webapp_page.h. No outside files:
+     the phone has no internet while it is on the gauge WiFi. -->
+<style>
+:root{--bg:#0b1119;--p:#18233a;--p2:#22314d;--ln:#425c7a;--tx:#e8eff6;--dim:#889eb6;--ac:#5c92c4;--teal:#3cc8c0;--ok:#4cc76a;--warn:#f0b43c;--bad:#e8484e;--pink:#d64fe0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,sans-serif;padding-bottom:76px}
+header{position:sticky;top:0;z-index:5;background:#0e1725;border-bottom:1px solid var(--ln);padding:8px 12px;display:flex;align-items:center;gap:8px}
+header b{font-size:16px;white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--bad);display:inline-block;flex:none}
+.dot.ok{background:var(--ok)}.dot.demo{background:var(--warn)}
+#st{flex:1;font-size:12px;color:var(--dim);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{padding:10px;max-width:640px;margin:auto}
+main.wide{max-width:none}
+.tab{display:none}.tab.on{display:block}
+.card{background:var(--p);border:1px solid var(--ln);border-radius:12px;padding:12px;margin:0 0 10px}
+.card h3{margin:0 0 8px;font-size:15px;color:var(--ac)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.v{background:var(--p);border:1px solid var(--ln);border-radius:10px;padding:8px 10px;position:relative;overflow:hidden}
+.v.sel{border-color:var(--teal);box-shadow:0 0 0 1px var(--teal) inset}
+.v .n{font-size:12px;color:var(--dim)}
+.v .x{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.v .x small{font-size:12px;color:var(--dim);font-weight:400;margin-left:3px}
+.v .mm{font-size:11px;color:var(--dim)}
+.v .bar{position:absolute;left:0;bottom:0;height:3px;background:var(--teal)}
+.v.na .x{color:var(--ln)}
+.big{grid-column:1/3}.big .x{font-size:40px}
+canvas{width:100%;display:block;border-radius:8px;background:#0e1725}
+button,.btn{background:var(--ac);color:#0b1119;border:0;border-radius:9px;padding:11px 14px;font-size:15px;font-weight:600;margin:4px 4px 0 0;text-decoration:none;display:inline-block;font-family:inherit}
+button.g{background:var(--p2);color:var(--tx);border:1px solid var(--ln)}
+button.r{background:var(--bad);color:#fff}button.ok{background:var(--ok)}
+button.on{background:var(--ok);color:#0b1119}
+button:disabled{opacity:.45}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.msg{color:var(--dim);font-size:13px;margin-top:6px;min-height:18px}
+.prog{height:12px;background:var(--p2);border-radius:6px;overflow:hidden;margin:8px 0}
+.prog i{display:block;height:100%;width:0;background:var(--ok);transition:width .3s}
+.f{display:flex;align-items:center;gap:6px;padding:8px 0;border-top:1px solid var(--p2)}
+.f span{flex:1;word-break:break-all;font-size:14px}.f small{color:var(--dim)}
+.f button,.f .btn{padding:7px 10px;font-size:13px;margin:0}
+table.raw{width:100%;border-collapse:collapse;font:13px ui-monospace,monospace}
+table.raw td,table.raw th{padding:3px 4px;border-bottom:1px solid var(--p2);text-align:center}table.raw th{color:var(--dim);font-weight:400}
+.hex{font:12px ui-monospace,monospace;word-break:break-all;color:var(--teal)}
+.warn{border-color:var(--warn)}.warn h3{color:var(--warn)}
+.codes span{display:inline-block;background:var(--bad);color:#fff;border-radius:6px;padding:4px 8px;margin:3px;font:600 15px ui-monospace,monospace}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0e1725;border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom);z-index:6}
+nav a{flex:1;text-align:center;padding:7px 0 9px;color:var(--dim);text-decoration:none;font-size:11px}
+nav a i{display:block;font-style:normal;font-size:19px}
+nav a.on{color:var(--teal)}
+input[type=file]{color:var(--dim);margin:6px 0;max-width:100%}
+select,input[type=number],input[type=text],input[type=search]{background:var(--p2);color:var(--tx);border:1px solid var(--ln);border-radius:6px;padding:7px;font-size:15px;font-family:inherit}
+input[type=number]{width:90px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}.kv b{color:var(--dim);font-weight:400}
+/* ---- tuner ---- */
+.tbar{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+.tbar button{margin:0;padding:8px 10px;font-size:14px}
+.tbar input[type=number]{width:74px;border-color:var(--warn);text-align:center}
+#tTitle{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tinfo{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--dim);margin:2px 0 6px;flex-wrap:wrap}
+.tinfo .s{color:var(--pink)}
+.mapwrap{overflow:auto;max-height:calc(100vh - 250px);border:1px solid var(--ln);border-radius:8px;background:#0e1725;touch-action:pan-x pan-y;-webkit-user-select:none;user-select:none}
+table.map{border-collapse:separate;border-spacing:0;font:600 13px ui-monospace,monospace}
+table.map th{position:sticky;background:#0e1725;color:var(--ac);font-weight:600;padding:6px 5px;z-index:2;cursor:pointer}
+table.map thead th{top:0}
+table.map tbody th{left:0;color:var(--tx);text-align:right}
+table.map thead th:first-child{left:0;z-index:3;color:var(--dim);font-weight:400}
+table.map td{padding:7px 6px;text-align:center;color:#0b1119;min-width:52px;border:1px solid rgba(0,0,0,.25);position:relative}
+table.map.fit td{padding:4px 2px;min-width:34px;font-size:11px}
+table.map.fit th{padding:4px 2px;font-size:11px}
+table.map td.s{outline:2px solid var(--pink);outline-offset:-3px}
+table.map td.c::after{content:"";position:absolute;right:2px;top:2px;width:5px;height:5px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #000}
+table.map td.live{box-shadow:0 0 0 3px #fff inset}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;display:none;align-items:flex-end;justify-content:center}
+.modal.on{display:flex}
+.sheet{background:#111a2a;border:1px solid var(--ln);border-radius:14px 14px 0 0;width:100%;max-width:760px;max-height:88vh;display:flex;flex-direction:column}
+.sheet .hd{padding:12px;border-bottom:1px solid var(--p2)}
+.sheet .bd{overflow:auto;padding:0 12px 12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chips button{margin:0;padding:6px 10px;font-size:13px;background:var(--p2);color:var(--tx);border:1px solid var(--ln)}
+.chips button.on{background:var(--teal);color:#0b1119;border-color:var(--teal)}
+.it{display:flex;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--p2)}
+.it .ic{font-size:18px;width:24px;text-align:center;color:var(--ok)}
+.it .t{flex:1;min-width:0}.it .t small{display:block;color:var(--dim);font-size:12px}
+.it.cur{background:#123447}
+.it input[type=number]{width:100px}
+.author{color:var(--ok);font-size:13px;margin-top:4px}
+/* ---- AFR log ---- */
+.afrwrap{overflow:auto;max-height:calc(100vh - 230px);border:1px solid var(--ok);border-radius:8px;background:#0c0f14}
+table.afr{border-collapse:collapse;font:11px ui-monospace,monospace}
+table.afr th{position:sticky;background:#0c0f14;color:var(--dim);font-weight:400;padding:3px 4px;z-index:2}
+table.afr thead th{top:0}table.afr tbody th{left:0;text-align:right}
+table.afr td{min-width:36px;height:24px;border:1px solid #1c2230;text-align:center;color:#0b1119;font-weight:600}
+table.afr td.live{box-shadow:0 0 0 2px #fff inset}
+.legend{height:8px;width:160px;border-radius:4px;background:linear-gradient(90deg,#e8484e,#f0b43c,#4cc76a,#3cc8c0,#5c6cf0);display:inline-block;vertical-align:middle}
+</style></head><body>
+<header><span class="dot" id="dot"></span><b>อู่ช่างวัตร ฟรีดอม</b><div id="st">กำลังเชื่อมต่อ...</div></header>
+<main id="main">
+
+<!-- ================= LIVE ================= -->
+<section class="tab on" id="t-live">
+ <div class="grid" id="cards"></div>
+ <div class="card"><h3 id="chT">กราฟ</h3><canvas id="ch" height="170"></canvas>
+  <div class="row" style="margin-top:6px"><button class="g" id="pause">หยุดชั่วคราว</button><button class="g" id="rst">ล้างค่าต่ำ/สูงสุด</button></div>
+  <div class="msg">แตะช่องค่าด้านบนเพื่อเปลี่ยนกราฟ</div></div>
+ <div class="card"><h3>ข้อมูลดิบ ตาราง 0x11</h3><div class="hex" id="rawF">--</div>
+  <table class="raw" id="rawT"></table></div>
+ <div class="card"><h3>รหัสเสีย (DTC)</h3>
+  <div class="row"><button id="dR">อ่านรหัสปัจจุบัน</button><button class="g" id="dP">อ่านรหัสในอดีต</button><button class="r" id="dC">ล้างรหัส</button></div>
+  <div class="codes" id="dL"></div><div class="msg" id="dM"></div></div>
+</section>
+
+<!-- ================= RECORD ================= -->
+<section class="tab" id="t-rec">
+ <div class="card"><h3>บันทึกลงการ์ด SD ในเกจ</h3>
+  <div id="lgS" class="msg"></div>
+  <div class="row"><button id="lgB">เริ่มบันทึก</button></div>
+  <div class="msg">บันทึก 5 ครั้ง/วินาที เป็นไฟล์ logNNN.csv ขี่ได้โดยไม่ต้องเปิดมือถือ</div></div>
+ <div class="card"><h3>บันทึกลงมือถือ</h3>
+  <div id="phS" class="msg">ยังไม่ได้บันทึก</div>
+  <div class="row"><button id="phB">เริ่มบันทึก</button><button class="g" id="phD" disabled>บันทึกไฟล์ CSV</button></div>
+  <div class="msg">ใช้ได้แม้ไม่มีการ์ด ต้องเปิดหน้านี้ค้างไว้ระหว่างบันทึก</div></div>
+ <div class="card"><h3>ไฟล์ log ในการ์ด</h3><div class="row"><button class="g" onclick="files('log')">รีเฟรช</button></div><div id="fl-log"></div></div>
+</section>
+
+<!-- ================= AFR LOG ================= -->
+<section class="tab" id="t-afr">
+ <div class="tbar">
+  <button class="g" id="aBack" style="display:none">‹</button>
+  <b style="color:var(--ok);font-size:17px">AFR LOG</b>
+  <span id="aInfo" style="flex:1;font-size:12px;color:var(--dim)"></span>
+  <button id="aRec" class="g">⏺ REC</button><button class="g" id="aClr">ล้าง</button><button class="g" id="aFs">⛶</button><button class="g" id="aCfgB">⚙</button>
+ </div>
+ <div class="card" id="aCfg" style="display:none">
+  <h3>ตั้งค่า AFR LOG</h3>
+  <div class="row">แหล่งค่า <select id="aSrc"><option value="wb">ไวด์แบนด์ (ขา IO35)</option><option value="o2">O2 จากกล่อง (โวลต์)</option></select></div>
+  <div id="aWb">
+   <div class="row" style="margin-top:6px">AFR ที่ 0V <input type="number" id="aA0" step="0.1"> AFR ที่ 5V <input type="number" id="aA5" step="0.1"></div>
+   <div class="row" style="margin-top:6px">ตัวคูณวงจรแบ่งแรงดัน <input type="number" id="aDiv" step="0.01"> <small style="color:var(--dim)">เช่น R 10k/20k = 1.5</small></div>
+   <div class="msg" id="aWbNow"></div>
+  </div>
+  <div class="row" style="margin-top:6px">แกนรอบ เริ่ม <input type="number" id="aR0"> ทีละ <input type="number" id="aRs"> จำนวน <input type="number" id="aRn"></div>
+  <div class="row" style="margin-top:6px">แกน TPS (%) จำนวนช่อง <input type="number" id="aTn"></div>
+  <div class="row"><button id="aSave">ใช้ค่านี้ (ล้างตาราง)</button><button class="g" id="aFromMap">ใช้แกนจากตารางจูนที่เปิดอยู่</button></div>
+  <div class="msg">ไวด์แบนด์: ต่อสายสัญญาณ 0–5V ผ่าน R แบ่งแรงดันให้ไม่เกิน 3.3V เข้าขา IO35 (ช่อง P3 ของบอร์ด) และต่อกราวด์ร่วม · O2 จากกล่องเป็นเซนเซอร์แบบแคบ บอก AFR จริงไม่ได้ ใช้ดูแนวโน้มหนา/บาง</div>
+ </div>
+ <div class="afrwrap"><table class="afr" id="aT"></table></div>
+ <div class="tinfo"><span><span class="legend"></span> <span id="aLeg">11.5 หนา · 14.7 · 16.5 บาง</span></span><span>ช่องทึบ = บันทึกหลายครั้ง · กรอบขาว = ตำแหน่งเครื่องตอนนี้ · แตะช่อง = ดูรายละเอียด</span></div>
+ <div class="msg" id="aDet"></div>
+</section>
+
+<!-- ================= TUNE ================= -->
+<section class="tab" id="t-tune">
+ <div id="tLoad">
+  <div class="card"><h3>เปิดไฟล์สำหรับจูน</h3>
+   <div class="msg" style="color:var(--tx)">ต้องมี 2 ไฟล์: ไฟล์กล่อง (.bin) และไฟล์นิยามตาราง (.xdf แบบ TunerPro) ของกล่องรุ่นเดียวกัน</div>
+   <div style="margin-top:10px"><b>1. ไฟล์ .bin</b></div>
+   <div class="row"><select id="tBinSd"><option value="">— จากการ์ด /ecu —</option></select><button class="g" id="tBinSdB">เปิด</button></div>
+   <div class="row">หรือจากมือถือ <input type="file" id="tBinF"></div>
+   <div class="msg" id="tBinM"></div>
+   <div style="margin-top:10px"><b>2. ไฟล์ .xdf</b></div>
+   <div class="row"><select id="tXdfSd"><option value="">— จากการ์ด /ecu —</option></select><button class="g" id="tXdfSdB">เปิด</button></div>
+   <div class="row">หรือจากมือถือ <input type="file" id="tXdfF" accept=".xdf,.xml,text/xml"></div>
+   <div class="msg" id="tXdfM"></div>
+   <button id="tGo" disabled>เริ่มจูน</button>
+  </div>
+  <div class="card warn"><h3>สำคัญ</h3><div class="msg" style="color:var(--tx)">แก้ไขได้เฉพาะไฟล์ในมือถือ/การ์ด ยังเขียนลงกล่องไม่ได้ · ยังไม่ได้แก้ checksum ของไฟล์ ถ้ากล่องรุ่นนั้นต้องใช้ checksum ต้องแก้ด้วยโปรแกรมอื่นก่อนแฟลช · เก็บไฟล์ต้นฉบับไว้เสมอ</div></div>
+ </div>
+ <div id="tEd" style="display:none">
+  <div class="tbar">
+   <button class="g" id="tClose">‹</button>
+   <button class="g" id="tTitle">เลือกพารามิเตอร์</button>
+   <button class="g" id="tPrev">‹</button><button class="g" id="tNext">›</button>
+   <button id="tSaveB">💾 เซฟ</button>
+  </div>
+  <div id="tTblTools">
+   <div class="tbar">
+    <input type="number" id="tStep" value="1" step="any">
+    <button class="g" data-op="sub">−</button><button class="g" data-op="add">+</button>
+    <button class="g" data-op="pctm" style="color:var(--warn)">%−</button><button class="g" data-op="pctp" style="color:var(--ok)">%+</button>
+    <button class="g" data-op="set">✎ ตั้งค่า</button><button class="g" data-op="interp" style="color:var(--warn)">··· ไล่ค่า</button>
+    <button class="g" id="tAll">ทั้งหมด</button><button class="g" id="tNone">ล้าง</button>
+    <button class="g" id="tCopy">COPY</button><button class="g" id="tPaste" disabled>PASTE</button>
+    <button class="g" id="tUndo" disabled>↶</button><button class="g" id="tOrig">ค่าเดิม</button>
+    <button class="g" id="tFit">FIT</button><button class="g" id="t3dB" style="color:var(--pink)">3D</button><button class="g" id="tLive">● LIVE</button>
+   </div>
+   <div class="tinfo"><span id="tMeta"></span><span><span class="s" id="tSel"></span> <span id="tLiveI"></span></span></div>
+   <div class="mapwrap" id="tWrap"><table class="map" id="tMap"></table></div>
+   <div class="tinfo"><span>แตะ = เลือก/ยกเลิก · กดค้างแล้วลาก = เลือกหลายช่อง · แตะหัวแถว/คอลัมน์ = ทั้งแถว/คอลัมน์ · ● = แก้จากค่าเดิม</span>
+    <span>LIVE แกน X <select id="tLx"></select> แกน Y <select id="tLy"></select></span></div>
+  </div>
+  <div id="tOne" class="card" style="display:none"></div>
+  <div class="msg" id="tMsg"></div>
+ </div>
+</section>
+
+<!-- ================= FILES (backup + write) ================= -->
+<section class="tab" id="t-files">
+ <div class="card"><h3>สำรองข้อมูลจากกล่อง ECU</h3>
+  <div class="msg" style="color:var(--tx)">อ่านตารางข้อมูลทุกตาราง (0x00–0xFF) จากกล่องผ่าน K-Line แล้วเก็บลงการ์ดในโฟลเดอร์ /backup <b>อ่านอย่างเดียว ไม่เขียนอะไรลงกล่อง</b> ใช้เวลาประมาณ 1–2 นาที ระหว่างนี้หน้าเกจจะไม่อัปเดตค่า</div>
+  <div class="msg">หมายเหตุ: นี่คือการสำรองตารางวินิจฉัย ยังไม่ใช่การดูดไฟล์แมพเต็มกล่อง</div>
+  <div class="prog"><i id="bkP"></i></div>
+  <div class="row"><button id="bkB">เริ่มสำรอง</button><a class="btn g" id="bkDl" style="display:none">ดาวน์โหลดไฟล์ล่าสุด</a></div>
+  <div class="msg" id="bkM"></div></div>
+ <div class="card"><h3>ไฟล์สำรองในการ์ด</h3><div class="row"><button class="g" onclick="files('backup')">รีเฟรช</button></div><div id="fl-backup"></div></div>
+ <div class="card warn"><h3>เขียนไฟล์ลง ECU — ล็อกไว้</h3>
+  <div class="msg" style="color:var(--tx)">ปุ่มเขียนลงกล่องยังปิดอยู่จนกว่าจะทดสอบโปรโตคอลกับกล่องจริงบนชุดทดสอบผ่าน ถ้าเขียนผิดหรือไฟดับกลางทาง กล่องอาจเสียถาวร</div></div>
+ <div class="card"><h3>อัปโหลดไฟล์จากมือถือเข้าการ์ด (/ecu)</h3>
+  <div class="msg">ไฟล์ .bin ของกล่อง และไฟล์ .xdf สำหรับหน้าจูน</div>
+  <input type="file" id="upF"><div class="prog"><i id="upP"></i></div>
+  <button id="upB">อัปโหลดเข้าการ์ด</button><div class="msg" id="upM"></div></div>
+ <div class="card"><h3>ไฟล์ในโฟลเดอร์ /ecu</h3><div class="row"><button class="g" onclick="files('ecu')">รีเฟรช</button></div><div id="fl-ecu"></div></div>
+</section>
+
+<!-- ================= GAUGE ================= -->
+<section class="tab" id="t-g">
+ <div class="card"><h3>ข้อมูลเกจ</h3><div class="kv" id="info"></div></div>
+ <div class="card"><h3>เปลี่ยนโลโก้ตอนเปิดเครื่อง</h3>
+  <input type="file" id="img" accept="image/*"><br>
+  <select id="fit"><option value="contain">พอดีจอ (เห็นทั้งรูป)</option><option value="cover">เต็มจอ (ตัดขอบ)</option></select>
+  <input type="color" id="bg" value="#0b1119"> สีพื้นหลัง
+  <canvas id="cv" width="320" height="240" style="max-width:320px;margin:8px 0;border:1px solid var(--ln)"></canvas>
+  <button id="lgU">บันทึกโลโก้</button><button class="r" id="lgD">ลบโลโก้</button><div class="msg" id="lgM"></div></div>
+ <div class="card"><h3>อัปเดตเฟิร์มแวร์เกจ</h3>
+  <div class="msg">ใช้ไฟล์ที่ลงท้ายด้วย -ota.bin ของจอรุ่นเดียวกับที่ใช้อยู่</div>
+  <input type="file" id="fwF" accept=".bin"><div class="prog"><i id="fwP"></i></div>
+  <button id="fwB">อัปโหลดเฟิร์มแวร์</button><div class="msg" id="fwM"></div></div>
+</section>
+</main>
+
+<!-- parameter list -->
+<div class="modal" id="pM"><div class="sheet">
+ <div class="hd"><div class="row" style="justify-content:space-between"><b>พารามิเตอร์ทั้งหมด</b><span><small id="pCnt" style="color:var(--dim)"></small> <button class="g" id="pX" style="padding:4px 10px">✕</button></span></div>
+  <div class="author" id="pAuth"></div>
+  <div class="chips" id="pChips"></div>
+  <div class="row" style="margin-top:8px"><select id="pCat"></select><input type="search" id="pQ" placeholder="ค้นหา" style="flex:1;min-width:120px"></div></div>
+ <div class="bd" id="pL"></div></div></div>
+
+<!-- 3D view -->
+<div class="modal" id="m3"><div class="sheet" style="max-height:94vh">
+ <div class="hd row" style="justify-content:space-between"><b id="m3T">3D</b><button class="g" id="m3X" style="padding:4px 10px">✕</button></div>
+ <div class="bd"><canvas id="c3" height="360" style="touch-action:none;background:#05080d"></canvas><div class="msg">ลากเพื่อหมุน</div></div></div></div>
+
+<nav>
+ <a href="#" data-t="live" class="on"><i>📈</i>ดาต้าสด</a>
+ <a href="#" data-t="rec"><i>⏺</i>อัดไฟล์</a>
+ <a href="#" data-t="afr"><i>🔥</i>AFR</a>
+ <a href="#" data-t="tune"><i>🎛</i>จูน</a>
+ <a href="#" data-t="files"><i>💾</i>สำรอง/ไฟล์</a>
+ <a href="#" data-t="g"><i>⚙️</i>เกจ</a>
+</nav>
+
+<script>
+var $=function(i){return document.getElementById(i)};
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function ls(k,v){try{if(v===undefined){var s=localStorage.getItem(k);return s?JSON.parse(s):null}localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}}
+var P=[ // key, name, unit, decimals, max for the bar, big card
+ ['rpm','รอบเครื่อง','rpm',0,12000,1],['spd','ความเร็ว','km/h',0,160],
+ ['ect','อุณหภูมิเครื่อง','°C',0,130],['iat','อุณหภูมิอากาศ','°C',0,80],
+ ['tps','ลิ้นเร่ง TPS','%',1,100],['tpsV','แรงดัน TPS','V',2,5],
+ ['map','แรงดันไอดี MAP','kPa',0,110],['bat','แบตเตอรี่','V',2,16],
+ ['inj','ระยะฉีดน้ำมัน','ms',2,15],['ign','องศาจุดระเบิด','°',1,50],
+ ['o2','เซนเซอร์ O2','V',3,1],['stft','ชดเชยระยะสั้น','%',1,25],
+ ['ltft','ชดเชยระยะยาว','%',1,25],['afr','AFR ไวด์แบนด์','',2,20]];
+var HN=600,H={},MN={},MX={},sel='rpm',paused=false,last=null,cnt=0;
+P.forEach(function(p){H[p[0]]=[]});
+// ---- cards
+var cards=$('cards');
+P.forEach(function(p){var d=document.createElement('div');d.className='v'+(p[5]?' big':'');d.id='c-'+p[0];
+ d.innerHTML='<div class="n">'+p[1]+'</div><div class="x">--<small>'+p[2]+'</small></div><div class="mm"></div><div class="bar"></div>';
+ d.onclick=function(){sel=p[0];selCard();drawChart()};cards.appendChild(d)});
+function selCard(){P.forEach(function(p){$('c-'+p[0]).classList.toggle('sel',p[0]==sel)});
+ var p=P.find(function(q){return q[0]==sel});$('chT').textContent='กราฟ: '+p[1]+(p[2]?' ('+p[2]+')':'')}
+selCard();
+function fmt(v,dec){return v==null||isNaN(v)?'--':Number(v).toFixed(dec)}
+// ---- tabs
+var tab='live';
+function showTab(t){tab=t;
+ document.querySelectorAll('nav a').forEach(function(b){b.classList.toggle('on',b.dataset.t==t)});
+ document.querySelectorAll('.tab').forEach(function(s){s.classList.toggle('on',s.id=='t-'+t)});
+ $('main').classList.toggle('wide',t=='tune'||t=='afr');
+ if(t=='rec')files('log');if(t=='files'){files('backup');files('ecu')}if(t=='g')info();
+ if(t=='live')drawChart();if(t=='afr')afrDraw();if(t=='tune')tuneShow()}
+document.querySelectorAll('nav a').forEach(function(a){a.onclick=function(e){e.preventDefault();showTab(a.dataset.t)}});
+// ---- wideband (IO35) -> AFR
+var aCfg=Object.assign({src:'wb',a0:10,a5:20,div:1.5,r0:800,rs:300,rn:33,tn:25},ls('afrCfg')||{});
+function wbAfr(j){if(j.wb==null)return null;var v=j.wb/1000*aCfg.div;if(v<0.05)return null;return aCfg.a0+(aCfg.a5-aCfg.a0)*v/5}
+// ---- polling
+function poll(){fetch('/api/live',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){
+ last=j;cnt=0;var a=wbAfr(j);if(a!=null&&j.valid)j.d.afr=a;onLive(j)}).catch(function(){cnt++;if(cnt>2){$('dot').className='dot';$('st').textContent='ขาดการเชื่อมต่อ'}})
+ .finally(function(){setTimeout(poll,document.hidden?1500:250)})}
+var LN={ok:'ต่อ ECU แล้ว',demo:'โหมดสาธิต',waking:'กำลังปลุก ECU',none:'ไม่พบ ECU'};
+var wasBk=false;
+function onLive(j){
+ $('dot').className='dot'+(j.link=='ok'?' ok':j.link=='demo'?' demo':'');
+ $('st').innerHTML=(LN[j.link]||j.link)+(j.valid?' · '+j.hz+' Hz':'')+(j.log?' · <span style="color:var(--bad)">● REC</span>':'')+(j.bk.on?' · สำรอง '+j.bk.pct+'%':'');
+ if(!paused&&j.valid){P.forEach(function(p){var k=p[0],v=j.d[k],c=$('c-'+k);
+  if(v==null){c.classList.add('na');c.querySelector('.x').innerHTML='--<small>'+p[2]+'</small>';c.querySelector('.mm').textContent=k=='afr'?'ยังไม่ได้ต่อไวด์แบนด์':'รุ่นนี้ยังไม่รองรับ';return}
+  c.classList.remove('na');
+  if(MN[k]==null||v<MN[k])MN[k]=v;if(MX[k]==null||v>MX[k])MX[k]=v;
+  c.querySelector('.x').innerHTML=fmt(v,p[3])+'<small>'+p[2]+'</small>';
+  c.querySelector('.mm').textContent='ต่ำ '+fmt(MN[k],p[3])+'  สูง '+fmt(MX[k],p[3]);
+  c.querySelector('.bar').style.width=Math.max(0,Math.min(100,Math.abs(v)/p[4]*100))+'%';
+  var h=H[k];h.push(v);if(h.length>HN)h.shift()});
+  if(tab=='live')drawChart();raw(j.raw);
+  if(rec){rec.push([Date.now()-recT0].concat(P.map(function(p){return j.d[p[0]]==null?'':j.d[p[0]]})));$('phS').textContent='กำลังบันทึก '+rec.length+' แถว · '+((Date.now()-recT0)/1000).toFixed(0)+' วินาที'}}
+ afrLive(j);tuneLive(j);
+ $('lgS').innerHTML=!j.sd?'<span style="color:var(--warn)">ไม่พบการ์ด SD</span>':j.log?'<span style="color:var(--bad)">● กำลังบันทึก</span> '+esc(j.logName)+' · '+j.rows+' แถว':'การ์ดพร้อม '+j.sdMB+' MB'+(j.sdMsg?' · '+esc(j.sdMsg):'');
+ $('lgB').textContent=j.log?'หยุดบันทึก':'เริ่มบันทึก';$('lgB').className=j.log?'r':'';
+ $('bkP').style.width=j.bk.pct+'%';$('bkB').disabled=j.bk.on;
+ $('bkM').textContent=j.bk.on?'กำลังอ่านตาราง... '+j.bk.pct+'% (ได้ '+j.bk.ok+' ตาราง)':j.bk.msg;
+ if(!j.bk.on&&j.bk.file&&j.bk.pct>0){$('bkDl').style.display='';$('bkDl').href='/api/dl?p='+encodeURIComponent(j.bk.file)}
+ if(wasBk&&!j.bk.on)files('backup');wasBk=j.bk.on;
+}
+// ---- chart
+function drawChart(){var c=$('ch'),dp=devicePixelRatio,w=c.clientWidth*dp,h=170*dp;if(!w)return;c.width=w;c.height=h;
+ var x=c.getContext('2d'),d=H[sel],p=P.find(function(q){return q[0]==sel});x.clearRect(0,0,w,h);
+ if(!d.length){x.fillStyle='#889eb6';x.font=14*dp+'px sans-serif';x.fillText('ยังไม่มีข้อมูล',10,30*dp);return}
+ var lo=Math.min.apply(0,d),hi=Math.max.apply(0,d);if(hi-lo<1e-6){hi+=1;lo-=1}var pad=(hi-lo)*.1;lo-=pad;hi+=pad;
+ x.strokeStyle='#22314d';x.lineWidth=1;for(var i=1;i<4;i++){var y=h*i/4;x.beginPath();x.moveTo(0,y);x.lineTo(w,y);x.stroke()}
+ x.strokeStyle='#3cc8c0';x.lineWidth=2*dp;x.beginPath();var span=Math.max(d.length,120)-1;
+ d.forEach(function(v,i){var X=w-(d.length-1-i)*w/span,Y=h-(v-lo)/(hi-lo)*h;i?x.lineTo(X,Y):x.moveTo(X,Y)});x.stroke();
+ x.fillStyle='#889eb6';x.font=11*dp+'px sans-serif';
+ x.fillText(fmt(hi,p[3]),4,12*dp);x.fillText(fmt(lo,p[3]),4,h-4*dp);
+ x.fillStyle='#e8eff6';x.font='bold '+14*dp+'px sans-serif';var t=fmt(d[d.length-1],p[3])+' '+p[2];x.fillText(t,w-x.measureText(t).width-6,16*dp)}
+$('pause').onclick=function(){paused=!paused;this.textContent=paused?'เล่นต่อ':'หยุดชั่วคราว'};
+$('rst').onclick=function(){MN={};MX={}};
+// ---- raw frame: 02 LEN 71 11 data... CS
+var lastRaw='';
+function raw(s){if(s==lastRaw)return;lastRaw=s;
+ if(!s){$('rawF').textContent=last&&last.demo?'โหมดสาธิต ไม่มีข้อมูลดิบ':'--';$('rawT').innerHTML='';return}
+ $('rawF').textContent=s.match(/../g).join(' ');var b=s.match(/../g).slice(4,-1),o='<tr><th>ไบต์</th><th>HEX</th><th>DEC</th><th>ไบต์</th><th>HEX</th><th>DEC</th></tr>';
+ for(var i=0;i<b.length;i+=2){o+='<tr>';for(var k=i;k<i+2;k++)o+=k<b.length?'<td>D'+k+'</td><td>'+b[k]+'</td><td>'+parseInt(b[k],16)+'</td>':'<td></td><td></td><td></td>';o+='</tr>'}
+ $('rawT').innerHTML=o}
+// ---- DTC
+function dtc(past){$('dM').textContent='กำลังอ่าน...';$('dL').innerHTML='';
+ fetch('/api/dtc?past='+(past?1:0)).then(function(r){return r.ok?r.json():r.text().then(function(t){throw t})}).then(function(j){
+  $('dL').innerHTML=j.codes.map(function(c){return '<span>'+esc(c)+'</span>'}).join('');
+  $('dM').textContent=j.n<0?'อ่านไม่ได้: '+j.msg:j.n==0?'ไม่มีรหัสเสีย'+(past?' (อดีต)':''):'พบ '+j.n+' รหัส'+(past?' (อดีต)':'')+(j.msg?' · '+j.msg:'')})
+ .catch(function(e){$('dM').textContent=typeof e=='string'?e:'ส่งคำสั่งไม่สำเร็จ'})}
+$('dR').onclick=function(){dtc(0)};$('dP').onclick=function(){dtc(1)};
+$('dC').onclick=function(){if(!confirm('ล้างรหัสเสียในกล่อง ECU?'))return;post('/api/dtc/clear').then(function(t){$('dM').textContent=t;$('dL').innerHTML=''})};
+function post(u){return fetch(u,{method:'POST'}).then(function(r){return r.text()}).catch(function(){return 'ส่งคำสั่งไม่สำเร็จ'})}
+// ---- SD logging
+$('lgB').onclick=function(){var on=!(last&&last.log);post('/api/log?on='+(on?1:0)).then(function(t){$('lgS').textContent=t;setTimeout(function(){files('log')},800)})};
+// ---- phone logging
+var rec=null,recT0=0,recData=null;
+$('phB').onclick=function(){if(rec){recData=rec;rec=null;this.textContent='เริ่มบันทึก';this.className='';$('phD').disabled=false;$('phS').textContent='หยุดแล้ว '+recData.length+' แถว';return}
+ rec=[];recT0=Date.now();this.textContent='หยุดบันทึก';this.className='r';$('phD').disabled=true};
+function stamp(){var d=new Date(),z=function(n){return('0'+n).slice(-2)};return d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'_'+z(d.getHours())+z(d.getMinutes())}
+$('phD').onclick=function(){if(!recData)return;var csv='ms,'+P.map(function(p){return p[0]}).join(',')+'\n'+recData.map(function(r){return r.join(',')}).join('\n');
+ save(new Blob([csv],{type:'text/csv'}),'phone_'+stamp()+'.csv')};
+function save(blob,name){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},2000)}
+// ---- file lists
+function kb(n){return n>=1048576?(n/1048576).toFixed(1)+' MB':n>=1024?(n/1024).toFixed(1)+' KB':n+' B'}
+function listFiles(d){return fetch('/api/files?d='+d,{cache:'no-store'}).then(function(r){return r.json()})}
+function files(d){var el=$('fl-'+d);el.innerHTML='<div class="msg">กำลังโหลด...</div>';
+ listFiles(d).then(function(j){
+  if(!j.sd){el.innerHTML='<div class="msg">ไม่พบการ์ด SD</div>';return}
+  if(!j.files.length){el.innerHTML='<div class="msg">ยังไม่มีไฟล์ · ว่าง '+j.freeMB+' MB</div>';return}
+  j.files.sort(function(a,b){return a.name<b.name?1:-1});
+  el.innerHTML=j.files.map(function(f){var p=encodeURIComponent(f.path);
+   return '<div class="f"><span>'+esc(f.name)+'<br><small>'+kb(f.size)+'</small></span>'+
+   (d=='ecu'&&/\.bin$/i.test(f.name)?'<button disabled title="ล็อกอยู่">🔒 เขียน ECU</button>':'')+
+   '<a class="btn g" href="/api/dl?p='+p+'" download="'+esc(f.name)+'">⬇</a><button class="r" data-p="'+esc(f.path)+'">🗑</button></div>'}).join('')+'<div class="msg">ว่าง '+j.freeMB+' MB</div>';
+  el.querySelectorAll('button.r').forEach(function(b){b.onclick=function(){if(!confirm('ลบ '+b.dataset.p+' ?'))return;
+   post('/api/del?p='+encodeURIComponent(b.dataset.p)).then(function(){files(d)})}})})
+ .catch(function(){el.innerHTML='<div class="msg">โหลดรายการไม่สำเร็จ</div>'})}
+// ---- backup
+$('bkB').onclick=function(){if(!confirm('เริ่มอ่านตารางจาก ECU? (อ่านอย่างเดียว)'))return;post('/api/backup').then(function(t){$('bkM').textContent=t})};
+// ---- uploads with progress
+function upload(url,field,file,bar,msg,done){var fd=new FormData();fd.append(field,file,file.name);var x=new XMLHttpRequest();
+ x.upload.onprogress=function(e){if(e.lengthComputable&&bar)$(bar).style.width=(e.loaded/e.total*100)+'%'};
+ x.onload=function(){$(msg).textContent=x.responseText;if(done)done(x.status==200)};x.onerror=function(){$(msg).textContent='ส่งไม่สำเร็จ'};
+ $(msg).textContent='กำลังส่ง...';if(bar)$(bar).style.width='0';x.open('POST',url);x.send(fd)}
+$('upB').onclick=function(){var f=$('upF').files[0];if(!f){$('upM').textContent='เลือกไฟล์ก่อน';return}
+ upload('/api/upload','f',f,'upP','upM',function(){files('ecu')})};
+$('fwB').onclick=function(){var f=$('fwF').files[0];if(!f){$('fwM').textContent='เลือกไฟล์ก่อน';return}
+ if(!/ota\.bin$/i.test(f.name)&&!confirm('ชื่อไฟล์ไม่ได้ลงท้าย -ota.bin ส่งต่อไหม?'))return;upload('/update','fw',f,'fwP','fwM')};
+// ---- gauge info
+function info(){var j=last||{};var up=j.up||0;
+ $('info').innerHTML='<b>เฟิร์มแวร์</b><span>'+esc(j.fw||'-')+'</span><b>รุ่นรถ</b><span>'+esc(j.model||'ยังไม่เลือก')+'</span><b>รหัสกล่อง</b><span>'+esc(j.id||'ยังไม่ได้อ่าน')+'</span>'+
+ '<b>การ์ด SD</b><span>'+(j.sd?j.sdMB+' MB':'ไม่พบ')+'</span><b>โลโก้</b><span>'+(j.logo?'มีแล้ว':'ยังไม่มี')+'</span><b>ขา IO35</b><span>'+(j.wb!=null?(j.wb/1000).toFixed(2)+' V':'-')+'</span><b>เปิดมาแล้ว</b><span>'+Math.floor(up/3600)+' ชม. '+Math.floor(up%3600/60)+' นาที</span>'}
+// ---- logo (resized on the phone to 320x240 RGB565)
+var cv=$('cv'),cx=cv.getContext('2d'),im=null;
+function dl(){cx.fillStyle=$('bg').value;cx.fillRect(0,0,320,240);if(!im)return;
+ var s=$('fit').value=='cover'?Math.max(320/im.width,240/im.height):Math.min(320/im.width,240/im.height),w=im.width*s,h=im.height*s;cx.drawImage(im,(320-w)/2,(240-h)/2,w,h)}
+$('img').onchange=function(e){var r=new FileReader();r.onload=function(){im=new Image();im.onload=dl;im.src=r.result};r.readAsDataURL(e.target.files[0])};
+$('fit').onchange=dl;$('bg').oninput=dl;dl();
+$('lgU').onclick=function(){if(!im){$('lgM').textContent='เลือกรูปก่อน';return}
+ var d=cx.getImageData(0,0,320,240).data,b=new Uint8Array(320*240*2);
+ for(var i=0,j=0;i<d.length;i+=4,j+=2){var v=((d[i]&248)<<8)|((d[i+1]&252)<<3)|(d[i+2]>>3);b[j]=v&255;b[j+1]=v>>8}
+ var fd=new FormData();fd.append('logo',new Blob([b]),'logo.raw');$('lgM').textContent='กำลังส่ง...';
+ fetch('/logo',{method:'POST',body:fd}).then(function(r){return r.text()}).then(function(t){$('lgM').textContent=t}).catch(function(){$('lgM').textContent='ส่งไม่สำเร็จ'})};
+$('lgD').onclick=function(){if(confirm('ลบโลโก้?'))post('/logo/delete').then(function(t){$('lgM').textContent=t})};
+
+// ================================================================ heat colours
+function heat(t){t=Math.max(0,Math.min(1,t));var h=(1-t)*210;return 'hsl('+h+',85%,'+(52+8*Math.sin(t*3.14))+'%)'}
+
+// ================================================================ AFR LOG
+var afr=null; // {rpm:[...],tps:[...],c:[[{n,s,mn,mx}]]}
+function afrNew(){var r=[],t=[];for(var i=0;i<aCfg.rn;i++)r.push(aCfg.r0+i*aCfg.rs);
+ for(var k=0;k<aCfg.tn;k++)t.push(Math.round(k*100/(aCfg.tn-1)*10)/10);
+ if(aCfg.axR&&aCfg.axT){r=aCfg.axR.slice();t=aCfg.axT.slice()}
+ afr={rpm:r,tps:t,src:aCfg.src,c:r.map(function(){return t.map(function(){return null})})};ls('afrLog',afr)}
+afr=ls('afrLog');if(!afr||!afr.rpm)afrNew();
+var aRec=false,aLive=[-1,-1],aCnt=0;
+function near(ax,v){var b=0,bd=1e18;for(var i=0;i<ax.length;i++){var d=Math.abs(ax[i]-v);if(d<bd){bd=d;b=i}}return b}
+function afrVal(j){if(!j.valid)return null;return aCfg.src=='wb'?wbAfr(j):j.d.o2}
+function afrColor(v){if(aCfg.src=='o2')return heat(1-(v-0.1)/0.8); // 0.9 V rich=red
+ return heat((v-11.5)/5)}
+function afrLive(j){if(!afr||!j.valid)return;var r=near(afr.rpm,j.d.rpm),t=near(afr.tps,j.d.tps),v=afrVal(j);
+ var moved=r!=aLive[0]||t!=aLive[1];aLive=[r,t];
+ if(aRec&&v!=null){var c=afr.c[r][t];if(!c)c=afr.c[r][t]={n:0,s:0,mn:v,mx:v};c.n++;c.s+=v;c.mn=Math.min(c.mn,v);c.mx=Math.max(c.mx,v);
+  if(++aCnt%20==0)ls('afrLog',afr)}
+ if(tab=='afr'){if(aRec||moved)afrDraw();var a=aCfg.src=='wb'?wbAfr(j):null;
+  $('aWbNow').textContent='ขา IO35 ตอนนี้ '+(j.wb!=null?(j.wb/1000).toFixed(2)+' V':'-')+(a!=null?' → AFR '+a.toFixed(2):'')}}
+function afrDraw(){var o='<thead><tr><th>RPM\\TPS</th>'+afr.tps.map(function(t){return '<th>'+t+'</th>'}).join('')+'</tr></thead><tbody>',n=0;
+ for(var i=0;i<afr.rpm.length;i++){o+='<tr><th>'+afr.rpm[i]+'</th>';
+  for(var k=0;k<afr.tps.length;k++){var c=afr.c[i][k],lv=aLive[0]==i&&aLive[1]==k?' class="live"':'';
+   if(c){n++;var v=c.s/c.n;o+='<td'+lv+' data-i="'+i+'" data-k="'+k+'" style="background:'+afrColor(v)+';opacity:'+Math.min(1,.45+c.n/20)+'">'+v.toFixed(aCfg.src=='o2'?2:1)+'</td>'}
+   else o+='<td'+lv+' data-i="'+i+'" data-k="'+k+'"></td>'}
+  o+='</tr>'}
+ $('aT').innerHTML=o+'</tbody>';
+ $('aInfo').textContent=afr.rpm.length+'×'+afr.tps.length+' · '+(aCfg.src=='wb'?'ไวด์แบนด์':'O2 กล่อง (V)')+' · บันทึกแล้ว '+n+' ช่อง';
+ $('aLeg').textContent=aCfg.src=='o2'?'0.9V หนา · 0.45V · 0.1V บาง':'11.5 หนา · 14.7 · 16.5 บาง';
+ $('aRec').className=aRec?'r':'g';$('aRec').textContent=aRec?'■ STOP':'⏺ REC'}
+$('aT').onclick=function(e){var td=e.target.closest('td');if(!td)return;var i=+td.dataset.i,k=+td.dataset.k,c=afr.c[i][k];
+ $('aDet').textContent='RPM '+afr.rpm[i]+' · TPS '+afr.tps[k]+'% · '+(c?'เฉลี่ย '+(c.s/c.n).toFixed(2)+' ต่ำ '+c.mn.toFixed(2)+' สูง '+c.mx.toFixed(2)+' ('+c.n+' ครั้ง)':'ยังไม่มีข้อมูล')};
+$('aRec').onclick=function(){aRec=!aRec;if(!aRec)ls('afrLog',afr);afrDraw()};
+$('aClr').onclick=function(){if(confirm('ล้างข้อมูล AFR LOG?')){afrNew();afrDraw()}};
+$('aFs').onclick=function(){var el=document.documentElement;if(document.fullscreenElement){document.exitFullscreen();return}
+ if(el.requestFullscreen)el.requestFullscreen().then(function(){if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(function(){})}).catch(function(){})};
+$('aCfgB').onclick=function(){var c=$('aCfg');c.style.display=c.style.display=='none'?'':'none'};
+function aCfgShow(){$('aSrc').value=aCfg.src;$('aA0').value=aCfg.a0;$('aA5').value=aCfg.a5;$('aDiv').value=aCfg.div;$('aR0').value=aCfg.r0;$('aRs').value=aCfg.rs;$('aRn').value=aCfg.rn;$('aTn').value=aCfg.tn;$('aWb').style.display=aCfg.src=='wb'?'':'none'}
+aCfgShow();$('aSrc').onchange=function(){$('aWb').style.display=this.value=='wb'?'':'none'};
+$('aSave').onclick=function(){var n=function(id,lo,hi){var v=parseFloat($(id).value);return isNaN(v)?lo:Math.max(lo,Math.min(hi,v))};
+ aCfg.src=$('aSrc').value;aCfg.a0=n('aA0',0,40);aCfg.a5=n('aA5',0,40);aCfg.div=n('aDiv',1,10);aCfg.r0=n('aR0',0,20000);aCfg.rs=n('aRs',10,5000);aCfg.rn=Math.round(n('aRn',2,60));aCfg.tn=Math.round(n('aTn',2,40));
+ delete aCfg.axR;delete aCfg.axT;ls('afrCfg',aCfg);afrNew();afrDraw();$('aCfg').style.display='none'};
+$('aFromMap').onclick=function(){var o=T.cur;if(!o||o.k!='table'||!T.lx||!T.ly){alert('เปิดตารางจูนที่มีแกนรอบ/TPS ก่อน และตั้ง LIVE แกน X/Y');return}
+ var ax={};ax[T.lx]=o.x;ax[T.ly]=o.y;if(!ax.rpm||!ax.tps){alert('ตารางนี้ต้องมีแกน rpm และ tps');return}
+ aCfg.axR=ax.rpm.slice();aCfg.axT=ax.tps.slice();ls('afrCfg',aCfg);afrNew();afrDraw();$('aCfg').style.display='none'};
+
+// ================================================================ TUNER: XDF + BIN
+var T={bin:null,orig:null,binName:'',xdf:null,xdfName:'',objs:[],cur:null,idx:-1,sel:new Set(),undo:[],clip:null,live:true,fit:false,lx:'',ly:''};
+function num(s,d){if(s==null||s==='')return d;s=String(s).trim();var v=/^0x/i.test(s)?parseInt(s,16):parseFloat(s);return isNaN(v)?d:v}
+function txt(el,sel){var e=el.querySelector(sel);return e?e.textContent.trim():''}
+// equation "X*0.01+5" -> function. Only arithmetic is allowed.
+function mkEq(eq){eq=(eq||'X').replace(/\s+/g,'');if(!eq||eq=='X')return null;
+ if(!/^[0-9X.+\-*/()eE,]*$/.test(eq.replace(/ABS|SQRT|POW/g,'')))return {bad:eq};
+ var src=eq.replace(/ABS\(/g,'Math.abs(').replace(/SQRT\(/g,'Math.sqrt(').replace(/POW\(/g,'Math.pow(');
+ try{var f=new Function('X','return '+src);f(1);return f}catch(e){return {bad:eq}}}
+function parseXdf(text){var d=new DOMParser().parseFromString(text,'text/xml');
+ if(d.querySelector('parsererror'))throw 'อ่านไฟล์ XDF ไม่ได้ (XML เสีย)';
+ var root=d.querySelector('XDFFORMAT');if(!root)throw 'ไม่ใช่ไฟล์ XDF ของ TunerPro';
+ var hd=root.querySelector('XDFHEADER'),df=hd&&hd.querySelector('DEFAULTS'),bo=hd&&hd.querySelector('BASEOFFSET');
+ var X={title:hd?txt(hd,'deftitle'):'',author:hd?txt(hd,'author'):'',desc:hd?txt(hd,'description'):'',cats:{},objs:[],byId:{},
+  base:bo?num(bo.getAttribute('offset'),0)*(bo.getAttribute('subtract')=='1'?-1:1):0,
+  defBits:df?num(df.getAttribute('datasizeinbits'),8):8,defLsb:df?df.getAttribute('lsbfirst')=='1':false,defSigned:df?df.getAttribute('signed')=='1':false,defDec:df?num(df.getAttribute('sigdigits'),2):2};
+ if(hd)hd.querySelectorAll('CATEGORY').forEach(function(c){X.cats[num(c.getAttribute('index'),0)]=c.getAttribute('name')});
+ function cats(el){var r=[];el.querySelectorAll(':scope>CATEGORYMEM').forEach(function(c){r.push(num(c.getAttribute('category'),0)-1)});return r}
+ function emb(el){var e=el&&el.querySelector(':scope>EMBEDDEDDATA');if(!e||!e.getAttribute('mmedaddress'))return null;var fl=num(e.getAttribute('mmedtypeflags'),0);
+  return {addr:num(e.getAttribute('mmedaddress'),0)+X.base,bits:num(e.getAttribute('mmedelementsizebits'),X.defBits),rows:num(e.getAttribute('mmedrowcount'),0),cols:num(e.getAttribute('mmedcolcount'),0),
+   signed:e.hasAttribute('mmedtypeflags')?!!(fl&1):X.defSigned,lsb:e.hasAttribute('mmedtypeflags')?!!(fl&2):X.defLsb,colMajor:!!(fl&4),flt:!!(fl&0x10000),
+   major:num(e.getAttribute('mmedmajorstridebits'),0),minor:num(e.getAttribute('mmedminorstridebits'),0)}}
+ function math(el){var m=el&&el.querySelector(':scope>MATH');return mkEq(m?m.getAttribute('equation'):'X')}
+ root.querySelectorAll(':scope>XDFTABLE').forEach(function(t){var o={k:'table',id:t.getAttribute('uniqueid'),title:txt(t,':scope>title')||'(ไม่มีชื่อ)',desc:txt(t,':scope>description'),cats:cats(t),ax:{}};
+  t.querySelectorAll(':scope>XDFAXIS').forEach(function(a){var id=a.getAttribute('id'),ei=a.querySelector(':scope>embedinfo');
+   o.ax[id]={e:emb(a),f:math(a),dec:num(txt(a,':scope>decimalpl'),id=='z'?X.defDec:0),units:txt(a,':scope>units'),n:num(txt(a,':scope>indexcount'),0),
+    labels:[].map.call(a.querySelectorAll(':scope>LABEL'),function(l){return l.getAttribute('value')}),
+    link:ei&&ei.getAttribute('type')=='3'?ei.getAttribute('linkobjid'):null,min:txt(a,':scope>min'),max:txt(a,':scope>max')}});
+  if(!o.ax.z||!o.ax.z.e)return;var ze=o.ax.z.e;
+  o.cols=ze.cols||(o.ax.x&&o.ax.x.n)||1;o.rows=ze.rows||(o.ax.y&&o.ax.y.n)||1;ze.cols=o.cols;ze.rows=o.rows;X.objs.push(o);if(o.id)X.byId[o.id.toLowerCase()]=o});
+ root.querySelectorAll(':scope>XDFCONSTANT').forEach(function(t){var e=emb(t);if(!e)return;var o={k:'const',id:t.getAttribute('uniqueid'),title:txt(t,':scope>title')||'(ไม่มีชื่อ)',desc:txt(t,':scope>description'),cats:cats(t),e:e,f:math(t),dec:num(txt(t,':scope>decimalpl'),X.defDec),units:txt(t,':scope>units')};
+  X.objs.push(o);if(o.id)X.byId[o.id.toLowerCase()]=o});
+ root.querySelectorAll(':scope>XDFFLAG').forEach(function(t){var e=emb(t);if(!e)return;X.objs.push({k:'flag',title:txt(t,':scope>title')||'(ไม่มีชื่อ)',desc:txt(t,':scope>description'),cats:cats(t),e:e,mask:num(txt(t,':scope>mask'),1)})});
+ root.querySelectorAll(':scope>XDFPATCH').forEach(function(t){var en=[].map.call(t.querySelectorAll('XDFPATCHENTRY'),function(p){return{addr:num(p.getAttribute('address'),0)+X.base,size:num(p.getAttribute('datasize'),0),patch:p.getAttribute('patchdata')||'',base:p.getAttribute('basedata')||''}});
+  X.objs.push({k:'patch',title:txt(t,':scope>title')||'(ไม่มีชื่อ)',desc:txt(t,':scope>description'),cats:cats(t),en:en})});
+ return X}
+// ---- raw access
+function elAddr(e,r,c){var sz=e.bits/8;if(e.major)return e.addr+r*e.major/8+c*(e.minor?e.minor/8:sz);
+ return e.addr+(e.colMajor?(c*e.rows+r):(r*e.cols+c))*sz}
+function rdRaw(b,a,e){var n=e.bits/8,dv=new DataView(b.buffer);if(a<0||a+n>b.length)return NaN;
+ if(e.flt)return n==8?dv.getFloat64(a,e.lsb):dv.getFloat32(a,e.lsb);
+ if(n==1)return e.signed?dv.getInt8(a):dv.getUint8(a);if(n==2)return e.signed?dv.getInt16(a,e.lsb):dv.getUint16(a,e.lsb);
+ if(n==4)return e.signed?dv.getInt32(a,e.lsb):dv.getUint32(a,e.lsb);return NaN}
+function wrRaw(b,a,e,v){var n=e.bits/8,dv=new DataView(b.buffer);if(a<0||a+n>b.length)return;
+ if(e.flt){n==8?dv.setFloat64(a,v,e.lsb):dv.setFloat32(a,v,e.lsb);return}
+ var lo=e.signed?-Math.pow(2,e.bits-1):0,hi=e.signed?Math.pow(2,e.bits-1)-1:Math.pow(2,e.bits)-1;v=Math.max(lo,Math.min(hi,Math.round(v)));
+ if(n==1)e.signed?dv.setInt8(a,v):dv.setUint8(a,v);else if(n==2)e.signed?dv.setInt16(a,v,e.lsb):dv.setUint16(a,v,e.lsb);else if(n==4)e.signed?dv.setInt32(a,v,e.lsb):dv.setUint32(a,v,e.lsb)}
+function toEng(f,r){return f&&!f.bad?f(r):r}
+// engineering value -> raw: linear shortcut, else bisection over the raw range
+function toRaw(f,e,v){if(!f||f.bad)return v;var a=f(0),b=f(1)-a,c=f(2)-a;
+ if(b!==0&&Math.abs(c-2*b)<1e-9*Math.max(1,Math.abs(c)))return (v-a)/b;
+ var lo=e.signed?-Math.pow(2,e.bits-1):0,hi=e.signed?Math.pow(2,e.bits-1)-1:Math.pow(2,e.bits)-1,up=f(hi)>f(lo);
+ for(var i=0;i<64;i++){var m=(lo+hi)/2;(f(m)<v)==up?lo=m:hi=m}return Math.round((lo+hi)/2)}
+// ---- axis values
+function axisVals(o,id){var a=o.ax[id],n=id=='x'?o.cols:o.rows,r=[];if(!a){for(var i=0;i<n;i++)r.push(i);return r}
+ if(a.e&&a.e.addr){for(var i=0;i<n;i++)r.push(toEng(a.f,rdRaw(T.bin,a.e.addr+i*a.e.bits/8,a.e)));return r}
+ if(a.link&&T.xdf.byId[a.link.toLowerCase()]){var L=T.xdf.byId[a.link.toLowerCase()];
+  if(L.k=='table'){var lv=tblVals(L,T.bin);for(var i=0;i<n;i++)r.push(lv[i]!=null?lv[i]:i);return r}}
+ if(a.labels.length){for(var i=0;i<n;i++)r.push(a.labels[i]!=null?num(a.labels[i],i):i);return r}
+ for(var i=0;i<n;i++)r.push(i);return r}
+function tblVals(o,b){var z=o.ax.z,r=[];for(var i=0;i<o.rows;i++)for(var k=0;k<o.cols;k++)r.push(toEng(z.f,rdRaw(b,elAddr(z.e,i,k),z.e)));return r}
+// ---- loading
+function fileList(){listFiles('ecu').then(function(j){var b='<option value="">— จากการ์ด /ecu —</option>',x=b;
+ (j.files||[]).forEach(function(f){var o='<option value="'+esc(f.path)+'">'+esc(f.name)+' ('+kb(f.size)+')</option>';if(/\.xdf$|\.xml$/i.test(f.name))x+=o;else b+=o});
+ $('tBinSd').innerHTML=b;$('tXdfSd').innerHTML=x}).catch(function(){})}
+function setBin(buf,name){T.bin=new Uint8Array(buf);T.orig=new Uint8Array(buf.slice(0));T.binName=name;T.undo=[];$('tBinM').textContent='✓ '+name+' ('+kb(T.bin.length)+')';tuneReady()}
+function setXdf(text,name){try{T.xdf=parseXdf(text);T.xdfName=name;
+ var c={table:0,const:0,flag:0,patch:0};T.xdf.objs.forEach(function(o){c[o.k]++});
+ $('tXdfM').textContent='✓ '+name+' · ตาราง '+c.table+' ค่าเดียว '+c.const+' FLAG '+c.flag+' แพตช์ '+c.patch;try{localStorage.setItem('xdfText',text);localStorage.setItem('xdfName',name)}catch(e){}}
+ catch(e){T.xdf=null;$('tXdfM').textContent='✗ '+e}tuneReady()}
+function tuneReady(){$('tGo').disabled=!(T.bin&&T.xdf)}
+function fetchSd(p,asText){return fetch('/api/dl?p='+encodeURIComponent(p)).then(function(r){if(!r.ok)throw 'โหลดไม่ได้';return asText?r.text():r.arrayBuffer()})}
+$('tBinSdB').onclick=function(){var p=$('tBinSd').value;if(!p)return;$('tBinM').textContent='กำลังโหลด...';fetchSd(p).then(function(b){setBin(b,p.split('/').pop())}).catch(function(e){$('tBinM').textContent='✗ '+e})};
+$('tXdfSdB').onclick=function(){var p=$('tXdfSd').value;if(!p)return;$('tXdfM').textContent='กำลังโหลด...';fetchSd(p,1).then(function(t){setXdf(t,p.split('/').pop())}).catch(function(e){$('tXdfM').textContent='✗ '+e})};
+$('tBinF').onchange=function(){var f=this.files[0];if(f)f.arrayBuffer().then(function(b){setBin(b,f.name)})};
+$('tXdfF').onchange=function(){var f=this.files[0];if(f)f.text().then(function(t){setXdf(t,f.name)})};
+(function(){try{var t=localStorage.getItem('xdfText');if(t)setXdf(t,localStorage.getItem('xdfName')+' (จำไว้ล่าสุด)')}catch(e){}})();
+$('tGo').onclick=function(){$('tLoad').style.display='none';$('tEd').style.display='';var i=T.xdf.objs.findIndex(function(o){return o.k=='table'&&o.rows>1&&o.cols>1});openObj(i<0?0:i)};
+$('tClose').onclick=function(){if(changed()&&!confirm('มีค่าที่แก้แล้วยังไม่ได้เซฟ ออกไหม?'))return;$('tEd').style.display='none';$('tLoad').style.display='';fileList()};
+function tuneShow(){if($('tLoad').style.display!='none')fileList();else drawMap()}
+function changed(){if(!T.bin)return false;for(var i=0;i<T.bin.length;i++)if(T.bin[i]!=T.orig[i])return true;return false}
+// ---- open an object
+function guessKey(a,title){var s=((a&&a.units)||'')+' '+(title||'');return /rpm|rev|engine ?speed|รอบ/i.test(s)?'rpm':/tps|throttle|ลิ้น|th[\s_]?ang/i.test(s)?'tps':/map|press|kpa|boost/i.test(s)?'map':/ect|coolant|water|temp/i.test(s)?'ect':''}
+var LIVEK=[['','—'],['rpm','รอบ'],['tps','TPS'],['map','MAP'],['ect','อุณหภูมิ']];
+function openObj(i){if(i<0||i>=T.xdf.objs.length)return;T.idx=i;var o=T.cur=T.xdf.objs[i];T.sel.clear();
+ $('tTitle').textContent=o.title+'  '+(i+1)+'/'+T.xdf.objs.length;
+ if(o.k=='table'){$('tTblTools').style.display='';$('tOne').style.display='none';
+  o.x=axisVals(o,'x');o.y=axisVals(o,'y');
+  T.lx=guessKey(o.ax.x,o.title.split(/vs/i)[0])||guessKey(o.ax.x);T.ly=guessKey(o.ax.y,(o.title.split(/vs/i)[1]||''))||guessKey(o.ax.y);
+  if(T.lx==T.ly&&T.lx){T.ly=''}
+  var op=LIVEK.map(function(k){return '<option value="'+k[0]+'">'+k[1]+'</option>'}).join('');$('tLx').innerHTML=op;$('tLy').innerHTML=op;$('tLx').value=T.lx;$('tLy').value=T.ly;
+  drawMap()}
+ else{$('tTblTools').style.display='none';$('tOne').style.display='';drawOne()}
+ $('tMsg').textContent=o.desc||''}
+$('tLx').onchange=function(){T.lx=this.value;liveCell()};$('tLy').onchange=function(){T.ly=this.value;liveCell()};
+$('tPrev').onclick=function(){openObj(T.idx-1)};$('tNext').onclick=function(){openObj(T.idx+1)};
+// ---- table grid
+function cellVal(o,r,c,b){var z=o.ax.z;return toEng(z.f,rdRaw(b||T.bin,elAddr(z.e,r,c),z.e))}
+function axFmt(v,a){var d=a?a.dec:0;return isNaN(v)?'?':(+v).toFixed(Math.min(4,Math.max(0,d)))}
+function drawMap(){var o=T.cur;if(!o||o.k!='table')return;var z=o.ax.z,vals=tblVals(o,T.bin),lo=Infinity,hi=-Infinity;
+ vals.forEach(function(v){if(!isNaN(v)){lo=Math.min(lo,v);hi=Math.max(hi,v)}});var sp=hi-lo||1;
+ var h='<thead><tr><th>'+o.cols+'×'+o.rows+'</th>';for(var c=0;c<o.cols;c++)h+='<th data-c="'+c+'">'+axFmt(o.x[c],o.ax.x)+'</th>';h+='</tr></thead><tbody>';
+ for(var r=0;r<o.rows;r++){h+='<tr><th data-r="'+r+'">'+axFmt(o.y[r],o.ax.y)+'</th>';
+  for(var c=0;c<o.cols;c++){var v=vals[r*o.cols+c],a=elAddr(z.e,r,c),n=z.e.bits/8,ch=false;for(var q=0;q<n;q++)if(T.bin[a+q]!=T.orig[a+q])ch=true;
+   h+='<td data-i="'+(r*o.cols+c)+'" class="'+(T.sel.has(r*o.cols+c)?'s ':'')+(ch?'c':'')+'" style="background:'+heat((v-lo)/sp)+'">'+fmt(v,Math.min(4,z.dec))+'</td>'}
+  h+='</tr>'}
+ $('tMap').innerHTML=h+'</tbody>';$('tMap').classList.toggle('fit',T.fit);
+ $('tMeta').textContent=o.cols+'×'+o.rows+' · '+z.e.bits+'bit'+(z.e.flt?' float':'')+(z.e.lsb?' LE':' BE')+' · 0x'+z.e.addr.toString(16).toUpperCase()+' · '+T.binName+(z.units?' · '+z.units:'')+(z.f&&z.f.bad?' · สูตรอ่านไม่ได้: '+z.f.bad:'')+' · สูง '+fmt(hi,z.dec)+' ต่ำ '+fmt(lo,z.dec);
+ selInfo();liveCell()}
+function selInfo(){$('tSel').textContent=T.sel.size?'เลือก '+T.sel.size+' ช่อง':'';$('tPaste').disabled=!T.clip;$('tUndo').disabled=!T.undo.length}
+function paintSel(){document.querySelectorAll('#tMap td').forEach(function(td){td.classList.toggle('s',T.sel.has(+td.dataset.i))});selInfo()}
+// selection: tap toggles; long-press then drag = rectangle; header = whole row/column
+var tp={t:null,drag:false,a:-1,base:null};
+var map=$('tMap'),wrap=$('tWrap');
+function cellAt(x,y){var el=document.elementFromPoint(x,y);el=el&&el.closest('td');return el&&el.dataset.i!=null?+el.dataset.i:-1}
+function rect(a,b){var o=T.cur,r0=Math.min(a/o.cols|0,b/o.cols|0),r1=Math.max(a/o.cols|0,b/o.cols|0),c0=Math.min(a%o.cols,b%o.cols),c1=Math.max(a%o.cols,b%o.cols),s=new Set(tp.base);
+ for(var r=r0;r<=r1;r++)for(var c=c0;c<=c1;c++)s.add(r*o.cols+c);return s}
+map.addEventListener('pointerdown',function(e){var i=cellAt(e.clientX,e.clientY);if(i<0)return;tp.a=i;tp.drag=false;tp.moved=false;tp.x=e.clientX;tp.y=e.clientY;
+ clearTimeout(tp.t);tp.t=setTimeout(function(){tp.drag=true;tp.base=new Set(T.sel);T.sel=rect(tp.a,tp.a);paintSel();if(navigator.vibrate)navigator.vibrate(15)},350)});
+map.addEventListener('pointermove',function(e){if(!tp.drag){if(Math.abs(e.clientX-tp.x)+Math.abs(e.clientY-tp.y)>8){tp.moved=true;clearTimeout(tp.t)}return}
+ var i=cellAt(e.clientX,e.clientY);if(i>=0){T.sel=rect(tp.a,i);paintSel()}});
+map.addEventListener('touchmove',function(e){if(tp.drag)e.preventDefault()},{passive:false});
+function pEnd(e){clearTimeout(tp.t);if(tp.drag){tp.drag=false;tp.a=-1;return}
+ if(tp.a>=0&&!tp.moved){var i=tp.a;T.sel.has(i)?T.sel.delete(i):T.sel.add(i);paintSel()}tp.a=-1}
+map.addEventListener('pointerup',pEnd);map.addEventListener('pointercancel',function(){clearTimeout(tp.t);tp.drag=false;tp.a=-1});
+map.addEventListener('click',function(e){var th=e.target.closest('th');if(!th)return;var o=T.cur,s=[];
+ if(th.dataset.c!=null){for(var r=0;r<o.rows;r++)s.push(r*o.cols+ +th.dataset.c)}else if(th.dataset.r!=null){for(var c=0;c<o.cols;c++)s.push(+th.dataset.r*o.cols+c)}else return;
+ var all=s.every(function(i){return T.sel.has(i)});s.forEach(function(i){all?T.sel.delete(i):T.sel.add(i)});paintSel()});
+$('tAll').onclick=function(){var o=T.cur;T.sel=new Set();for(var i=0;i<o.rows*o.cols;i++)T.sel.add(i);paintSel()};
+$('tNone').onclick=function(){T.sel.clear();paintSel()};
+// ---- edits
+function snap(o){var z=o.ax.z.e,a=elAddr(z,0,0),b=elAddr(z,o.rows-1,o.cols-1)+z.bits/8,lo=Math.min(a,b),hi=Math.max(a,b,lo+o.rows*o.cols*z.bits/8);
+ hi=Math.min(hi,T.bin.length);T.undo.push({lo:lo,d:T.bin.slice(lo,hi)});if(T.undo.length>40)T.undo.shift()}
+function setCell(o,i,v){var z=o.ax.z;wrRaw(T.bin,elAddr(z.e,i/o.cols|0,i%o.cols),z.e,toRaw(z.f,z.e,v))}
+document.querySelectorAll('[data-op]').forEach(function(b){b.onclick=function(){var o=T.cur,op=b.dataset.op,st=parseFloat($('tStep').value);
+ if(!T.sel.size){$('tMsg').textContent='เลือกช่องก่อน';return}if(isNaN(st)){$('tMsg').textContent='ใส่ตัวเลขในช่องสีเหลือง';return}
+ var ids=[...T.sel];snap(o);
+ if(op=='interp'){interp(o,ids)}
+ else ids.forEach(function(i){var v=cellVal(o,i/o.cols|0,i%o.cols);
+  setCell(o,i,op=='add'?v+st:op=='sub'?v-st:op=='pctp'?v*(1+st/100):op=='pctm'?v*(1-st/100):st)});
+ $('tMsg').textContent='';drawMap()}});
+// interpolate: across each selected row (left->right) when the selection is wider than 1, otherwise down the column
+function interp(o,ids){var rows={},cols={};ids.forEach(function(i){var r=i/o.cols|0,c=i%o.cols;(rows[r]=rows[r]||[]).push(c);(cols[c]=cols[c]||[]).push(r)});
+ var wide=Object.keys(rows).some(function(r){return rows[r].length>1});
+ if(wide)Object.keys(rows).forEach(function(r){r=+r;var cs=rows[r].sort(function(a,b){return a-b}),a=cs[0],b=cs[cs.length-1];if(a==b)return;
+  var va=cellVal(o,r,a),vb=cellVal(o,r,b);cs.forEach(function(c){setCell(o,r*o.cols+c,va+(vb-va)*(c-a)/(b-a))})});
+ else Object.keys(cols).forEach(function(c){c=+c;var rs=cols[c].sort(function(a,b){return a-b}),a=rs[0],b=rs[rs.length-1];if(a==b)return;
+  var va=cellVal(o,a,c),vb=cellVal(o,b,c);rs.forEach(function(r){setCell(o,r*o.cols+c,va+(vb-va)*(r-a)/(b-a))})})}
+$('tUndo').onclick=function(){var u=T.undo.pop();if(!u)return;T.bin.set(u.d,u.lo);drawMap()};
+$('tOrig').onclick=function(){var o=T.cur;if(!T.sel.size){$('tMsg').textContent='เลือกช่องที่จะคืนค่าเดิม';return}snap(o);
+ T.sel.forEach(function(i){var z=o.ax.z,a=elAddr(z.e,i/o.cols|0,i%o.cols);for(var q=0;q<z.e.bits/8;q++)T.bin[a+q]=T.orig[a+q]});drawMap()};
+$('tCopy').onclick=function(){var o=T.cur;if(!T.sel.size)return;var ids=[...T.sel],r0=1e9,c0=1e9,r1=-1,c1=-1;
+ ids.forEach(function(i){var r=i/o.cols|0,c=i%o.cols;r0=Math.min(r0,r);r1=Math.max(r1,r);c0=Math.min(c0,c);c1=Math.max(c1,c)});
+ var v=[];for(var r=r0;r<=r1;r++){var row=[];for(var c=c0;c<=c1;c++)row.push(T.sel.has(r*o.cols+c)?cellVal(o,r,c):null);v.push(row)}
+ T.clip=v;$('tMsg').textContent='คัดลอก '+ids.length+' ช่อง';selInfo()};
+$('tPaste').onclick=function(){var o=T.cur;if(!T.clip||!T.sel.size){$('tMsg').textContent='เลือกช่องมุมซ้ายบนที่จะวาง';return}
+ var r0=1e9,c0=1e9;T.sel.forEach(function(i){r0=Math.min(r0,i/o.cols|0);c0=Math.min(c0,i%o.cols)});snap(o);
+ T.clip.forEach(function(row,dr){row.forEach(function(v,dc){var r=r0+dr,c=c0+dc;if(v!=null&&r<o.rows&&c<o.cols)setCell(o,r*o.cols+c,v)})});drawMap()};
+$('tFit').onclick=function(){T.fit=!T.fit;this.className=T.fit?'on':'g';drawMap()};
+$('tLive').onclick=function(){T.live=!T.live;this.className=T.live?'on':'g';liveCell()};$('tLive').className='on';
+// ---- live cell (nearest axis point to the engine's current values)
+var tLast=null;
+function tuneLive(j){tLast=j;if(tab=='tune'&&T.cur&&T.cur.k=='table')liveCell()}
+function liveCell(){document.querySelectorAll('#tMap td.live').forEach(function(t){t.classList.remove('live')});
+ var o=T.cur,j=tLast;if(!T.live||!o||o.k!='table'||!j||!j.valid){$('tLiveI').textContent='';return}
+ var c=T.lx&&j.d[T.lx]!=null?near(o.x,j.d[T.lx]):(o.cols==1?0:-1),r=T.ly&&j.d[T.ly]!=null?near(o.y,j.d[T.ly]):(o.rows==1?0:-1);
+ var dk=function(k){return k=='rpm'||k=='map'||k=='ect'?0:1};
+ $('tLiveI').textContent='LIVE: '+[T.lx,T.ly].filter(Boolean).map(function(k){return k.toUpperCase()+' '+fmt(j.d[k],dk(k))}).join(' · ');
+ if(r<0||c<0)return;var td=document.querySelector('#tMap td[data-i="'+(r*o.cols+c)+'"]');if(td)td.classList.add('live')}
+// ---- constants / flags / patches
+function hexBytes(s){var r=[];s=s.replace(/\s+/g,'');for(var i=0;i+1<s.length;i+=2)r.push(parseInt(s.substr(i,2),16));return r}
+function patchState(o){var on=true,off=true;o.en.forEach(function(p){var pd=hexBytes(p.patch),bd=hexBytes(p.base);
+ pd.forEach(function(v,i){if(T.bin[p.addr+i]!=v)on=false});if(!bd.length)off=false;bd.forEach(function(v,i){if(T.bin[p.addr+i]!=v)off=false})});return on?'on':off?'off':'?'}
+function drawOne(){var o=T.cur,h='<h3>'+esc(o.title)+'</h3>';
+ if(o.k=='const'){var v=toEng(o.f,rdRaw(T.bin,o.e.addr,o.e)),ov=toEng(o.f,rdRaw(T.orig,o.e.addr,o.e));
+  h+='<div class="row"><input type="number" step="any" id="oV" value="'+fmt(v,o.dec)+'" style="width:140px"> '+esc(o.units||'')+' <button id="oSet">ตั้งค่า</button></div><div class="msg">ค่าเดิม '+fmt(ov,o.dec)+' · 0x'+o.e.addr.toString(16).toUpperCase()+' · '+o.e.bits+'bit</div>'}
+ else if(o.k=='flag'){var on=(rdRaw(T.bin,o.e.addr,o.e)&o.mask)!=0;
+  h+='<div class="row"><button id="oFlag" class="'+(on?'on':'g')+'">'+(on?'เปิด (ON)':'ปิด (OFF)')+'</button></div><div class="msg">0x'+o.e.addr.toString(16).toUpperCase()+' mask 0x'+o.mask.toString(16).toUpperCase()+'</div>'}
+ else if(o.k=='patch'){var s=patchState(o);
+  h+='<div class="msg" style="color:var(--tx)">สถานะ: '+(s=='on'?'ใส่แพตช์แล้ว':s=='off'?'ค่าเดิม (ยังไม่ใส่)':'ไม่ตรงทั้งสองแบบ')+'</div><div class="row"><button id="oPon">ใส่แพตช์</button><button class="g" id="oPoff">คืนค่าเดิม</button></div>'+
+   o.en.map(function(p){return '<div class="msg">0x'+p.addr.toString(16).toUpperCase()+' · '+p.size+' ไบต์</div>'}).join('')}
+ $('tOne').innerHTML=h;
+ if($('oSet'))$('oSet').onclick=function(){var v=parseFloat($('oV').value);if(isNaN(v))return;T.undo.push({lo:o.e.addr,d:T.bin.slice(o.e.addr,o.e.addr+o.e.bits/8)});wrRaw(T.bin,o.e.addr,o.e,toRaw(o.f,o.e,v));drawOne()};
+ if($('oFlag'))$('oFlag').onclick=function(){T.undo.push({lo:o.e.addr,d:T.bin.slice(o.e.addr,o.e.addr+o.e.bits/8)});var r=rdRaw(T.bin,o.e.addr,o.e);wrRaw(T.bin,o.e.addr,Object.assign({},o.e,{signed:false}),r^o.mask);drawOne()};
+ function ap(key){o.en.forEach(function(p){var d=hexBytes(p[key]);if(!d.length)return;T.undo.push({lo:p.addr,d:T.bin.slice(p.addr,p.addr+d.length)});d.forEach(function(v,i){T.bin[p.addr+i]=v})});drawOne()}
+ if($('oPon'))$('oPon').onclick=function(){ap('patch')};if($('oPoff'))$('oPoff').onclick=function(){if(!o.en.some(function(p){return p.base})){alert('XDF ไม่มีข้อมูลค่าเดิมของแพตช์นี้');return}ap('base')}}
+// ---- parameter list
+var pf={k:'all',cat:'',q:''};
+var KN={all:'ทั้งหมด',table:'ตาราง',const:'ค่าเดียว',flag:'FLAG',patch:'แพตช์'},KI={table:'▦',const:'#',flag:'⚑',patch:'⚙'};
+$('tTitle').onclick=function(){var X=T.xdf,c={all:X.objs.length,table:0,const:0,flag:0,patch:0};X.objs.forEach(function(o){c[o.k]++});
+ $('pChips').innerHTML=Object.keys(KN).map(function(k){return '<button data-k="'+k+'" class="'+(pf.k==k?'on':'')+'">'+(pf.k==k?'✓ ':'')+KN[k]+' '+c[k]+'</button>'}).join('');
+ $('pCat').innerHTML='<option value="">ทุกหมวด</option>'+Object.keys(X.cats).map(function(i){return '<option value="'+i+'">'+esc(X.cats[i])+'</option>'}).join('');$('pCat').value=pf.cat;
+ $('pAuth').textContent=X.author?'✓ จัดทำโดย '+X.author:(X.title||'');$('pCnt').textContent=X.objs.length+' รายการ';
+ $('pChips').querySelectorAll('button').forEach(function(b){b.onclick=function(){pf.k=b.dataset.k;$('tTitle').onclick()}});
+ pList();$('pM').classList.add('on')};
+function pList(){var X=T.xdf,q=pf.q.toLowerCase(),h='';
+ X.objs.forEach(function(o,i){if(pf.k!='all'&&o.k!=pf.k)return;if(pf.cat!==''&&o.cats.indexOf(+pf.cat)<0)return;if(q&&o.title.toLowerCase().indexOf(q)<0)return;
+  var sub=o.k=='table'?o.cols+'x'+o.rows+' · 0x'+o.ax.z.e.addr.toString(16).toUpperCase():o.e?'0x'+o.e.addr.toString(16).toUpperCase():o.en?o.en.length+' จุด':'';
+  h+='<div class="it'+(i==T.idx?' cur':'')+'" data-i="'+i+'"><span class="ic">'+KI[o.k]+'</span><span class="t">'+esc(o.title)+'<small>'+sub+'</small></span></div>'});
+ $('pL').innerHTML=h||'<div class="msg">ไม่พบรายการ</div>'}
+$('pL').onclick=function(e){var it=e.target.closest('.it');if(!it)return;$('pM').classList.remove('on');openObj(+it.dataset.i)};
+$('pCat').onchange=function(){pf.cat=this.value;pList()};$('pQ').oninput=function(){pf.q=this.value;pList()};
+$('pX').onclick=function(){$('pM').classList.remove('on')};
+// ---- save
+$('tSaveB').onclick=function(){var n=T.binName.replace(/\.bin$/i,'').replace(/_mod\d*$/,'')+'_mod.bin';
+ var name=prompt('ชื่อไฟล์ (เซฟลงการ์ด /ecu และโหลดลงมือถือ)',n);if(!name)return;name=name.replace(/[^A-Za-z0-9._-]/g,'_');if(!/\.bin$/i.test(name))name+='.bin';
+ var blob=new Blob([T.bin],{type:'application/octet-stream'});save(blob,name);
+ var fd=new FormData();fd.append('f',blob,name);$('tMsg').textContent='กำลังเซฟลงการ์ด...';
+ fetch('/api/upload',{method:'POST',body:fd}).then(function(r){return r.text()}).then(function(t){$('tMsg').textContent=t+' · ยังไม่ได้แก้ checksum'}).catch(function(){$('tMsg').textContent='เซฟลงการ์ดไม่สำเร็จ (ไฟล์โหลดลงมือถือแล้ว)'})};
+// ---- 3D view
+var v3={a:-0.7,b:0.9};
+$('t3dB').onclick=function(){$('m3T').textContent=T.cur.title;$('m3').classList.add('on');draw3()};
+$('m3X').onclick=function(){$('m3').classList.remove('on')};
+(function(){var c=$('c3'),d=null;c.addEventListener('pointerdown',function(e){d=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)});
+ c.addEventListener('pointermove',function(e){if(!d)return;v3.a+=(e.clientX-d[0])*0.01;v3.b=Math.max(0.1,Math.min(1.5,v3.b+(e.clientY-d[1])*0.01));d=[e.clientX,e.clientY];draw3()});
+ c.addEventListener('pointerup',function(){d=null})})();
+function draw3(){var o=T.cur,c=$('c3'),dp=devicePixelRatio,w=c.clientWidth*dp,h=360*dp;c.width=w;c.height=h;var x=c.getContext('2d');
+ var vals=tblVals(o,T.bin),lo=Math.min.apply(0,vals),hi=Math.max.apply(0,vals),sp=hi-lo||1,R=o.rows,C=o.cols,s=Math.min(w,h)*0.42;
+ function pr(r,cc){var X=(C>1?cc/(C-1):0.5)-0.5,Y=(R>1?r/(R-1):0.5)-0.5,Z=((vals[r*C+cc]-lo)/sp-0.5)*0.6;
+  var x1=X*Math.cos(v3.a)-Y*Math.sin(v3.a),y1=X*Math.sin(v3.a)+Y*Math.cos(v3.a);
+  return [w/2+x1*s*1.5,h/2+(y1*Math.cos(v3.b)-Z*Math.sin(v3.b))*s*1.5,y1*Math.sin(v3.b)+Z*Math.cos(v3.b)]}
+ var q=[];for(var r=0;r<R-1;r++)for(var cc=0;cc<C-1;cc++){var p=[pr(r,cc),pr(r,cc+1),pr(r+1,cc+1),pr(r+1,cc)];
+  q.push({p:p,z:(p[0][2]+p[1][2]+p[2][2]+p[3][2])/4,v:(vals[r*C+cc]+vals[r*C+cc+1]+vals[(r+1)*C+cc]+vals[(r+1)*C+cc+1])/4})}
+ q.sort(function(a,b){return a.z-b.z});x.lineWidth=dp*0.6;x.strokeStyle='rgba(0,0,0,.5)';
+ q.forEach(function(t){x.beginPath();x.moveTo(t.p[0][0],t.p[0][1]);for(var i=1;i<4;i++)x.lineTo(t.p[i][0],t.p[i][1]);x.closePath();x.fillStyle=heat((t.v-lo)/sp);x.fill();x.stroke()});
+ if(R<2||C<2){x.fillStyle='#889eb6';x.font=14*dp+'px sans-serif';x.fillText('ตาราง 1 มิติ ใช้มุมมองตารางแทน',10,30*dp)}}
+poll();
+</script></body></html>
