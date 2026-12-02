@@ -481,8 +481,9 @@ static void drawSet() {
     setRow(4, 60, 312, "อัปเดต / เปลี่ยนโลโก้ ผ่าน WiFi", ">", C_ACCENT2, C_OK);
     setRow(4, 94, 312, "โชว์โลโก้ตอนเปิดเครื่อง", onOff(app.set.showLogo), C_WARN, C_ACCENT);
     setRow(4, 128, 312, "ดูโลโก้", app.hasLogo ? ">" : "ยังไม่มี", C_ACCENT2, C_PURPLE);
-    text("WiFi: HondaGauge  รหัส 12345678", 10, 166, TL_DATUM, C_DIM, C_BG, F_TH);
-    text("แล้วเปิดเว็บ 192.168.4.1", 10, 186, TL_DATUM, C_DIM, C_BG, F_TH);
+    setRow(4, 162, 312, "แอพมือถือ (WiFi ค้างไว้)", app.webOn ? "เปิด" : "ปิด", app.webOn ? C_OK : C_DIM, C_TEAL);
+    text("HondaGauge / 12345678", 314, 212, TR_DATUM, C_DIM, C_BG, F_S);
+    text("192.168.4.1", 314, 226, TR_DATUM, C_TEAL, C_BG, F_S);
   } else {
     char s[48];
     if (app.sdReady) snprintf(s, sizeof(s), "พร้อม %u MB", app.sdSizeMB);
@@ -764,6 +765,10 @@ void uiTouch(int x, int y) {
         if (hit(x, y, 4, 60, 312, 32)) { actSaveSettings(); go(SCR_OTA); actStartOta(); return; }
         if (hit(x, y, 4, 94, 312, 32)) app.set.showLogo = !app.set.showLogo;
         else if (hit(x, y, 4, 128, 312, 32) && app.hasLogo) { actShowLogo(); app.holdUntil = nowMs() + 4000; }
+        else if (hit(x, y, 4, 162, 312, 32)) {
+          app.set.phoneApp = !app.webOn;
+          if (app.set.phoneApp) webStart(); else webStop();
+        }
       } else {   // SD tab
         if (hit(x, y, 4, 60, 312, 32)) actSdInit();                 // tap status to (re)mount
         else if (hit(x, y, 4, 94, 312, 32)) actSdLogToggle();       // start/stop logging

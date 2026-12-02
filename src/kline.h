@@ -21,6 +21,9 @@ public:
   int  readDtc(char codes[][8], int maxCodes, bool past); // returns count, -1 on error
   bool clearDtc();
   bool readEcmId(char *out, size_t n);    // "01 02 32 0F 01"
+  // Backup scan: ask for one table and return the whole reply frame, whatever
+  // it is. Does not mark the link as broken when a table is missing.
+  bool probeTable(uint8_t table, uint8_t *frame, uint8_t &frameLen);
   KState state() const { return st; }
   const char *lastError() const { return err; }
 

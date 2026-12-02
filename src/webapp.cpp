@@ -1,0 +1,346 @@
+// Phone web app: the gauge runs a WiFi access point "HondaGauge" and serves a
+// single page (webapp_page.h) plus a small JSON API. Works in Chrome on any
+// phone, nothing to install. Menus: live data, logging, ECU backup, ECU files,
+// gauge tools (logo, firmware update).
+//
+// Everything here runs inside loop() via webLoop(), so handlers may call the
+// K-Line / SD actions directly without locking.
+#include <Arduino.h>
+#include <WiFi.h>
+#include <WebServer.h>
+#include <Update.h>
+#include <LittleFS.h>
+#include <SD.h>
+#include "app.h"
+#include "models.h"
+#include "webapp_page.h"
+
+#define AP_SSID "HondaGauge"
+#define AP_PASS "12345678"
+
+static WebServer *server = nullptr;
+
+// ---------------------------------------------------------------- helpers
+static void sendText(int code, const char *msg) {
+  server->send(code, "text/plain; charset=utf-8", msg);
+}
+
+// JSON string with quotes and control characters escaped
+static void jstr(String &o, const char *s) {
+  o += '"';
+  for (; *s; s++) {
+    char c = *s;
+    if (c == '"' || c == '\\') { o += '\\'; o += c; }
+    else if ((uint8_t)c < 0x20) o += ' ';
+    else o += c;
+  }
+  o += '"';
+}
+
+static void jnum(String &o, const char *key, float v, int dec) {
+  o += '"'; o += key; o += "\":";
+  o += String(v, dec);
+  o += ',';
+}
+
+// Only these folders are reachable from the phone, and names may only use
+// letters, digits, '.', '_' and '-'. Blocks "../" and anything outside.
+static bool safePath(const String &p) {
+  bool logCsv = p.startsWith("/log") && p.endsWith(".csv") && p.indexOf('/', 1) < 0;
+  if (!(logCsv || p.startsWith("/backup/") || p.startsWith("/ecu/"))) return false;
+  if (p.indexOf("..") >= 0 || p.length() > 60) return false;
+  int slash = p.lastIndexOf('/');
+  if (slash == (int)p.length() - 1) return false;
+  for (size_t i = 1; i < p.length(); i++) {
+    char c = p[i];
+    if (!(isalnum((unsigned char)c) || c == '.' || c == '_' || c == '-' || c == '/')) return false;
+  }
+  return true;
+}
+
+static String baseName(const char *n) {
+  const char *s = strrchr(n, '/');
+  return String(s ? s + 1 : n);
+}
+
+// ---------------------------------------------------------------- /api/live
+static const char *linkName() {
+  switch (app.link) {
+    case LINK_DEMO: return "demo";
+    case LINK_OK: return "ok";
+    case LINK_WAKING: return "waking";
+    default: return "none";
+  }
+}
+
+static void apiLive() {
+  const EcuData &e = app.ecu;
+  String o;
+  o.reserve(900);
+  o += "{\"link\":"; jstr(o, linkName());
+  o += ",\"demo\":"; o += app.set.demo ? "true" : "false";
+  o += ",\"valid\":"; o += e.valid ? "true" : "false";
+  o += ",\"age\":"; o += e.valid ? (millis() - e.updatedMs) : 0;
+  o += ",\"hz\":"; o += app.liveHz;
+  o += ",\"d\":{";
+  o += "\"rpm\":"; o += e.rpm; o += ',';
+  jnum(o, "tps", e.tpsPct, 1);
+  jnum(o, "tpsV", e.tpsVolt, 2);
+  o += "\"ect\":"; o += e.ectC; o += ',';
+  o += "\"iat\":"; o += e.iatC; o += ',';
+  o += "\"map\":"; o += e.mapKpa; o += ',';
+  o += "\"spd\":"; o += e.speedKmh; o += ',';
+  jnum(o, "bat", e.battV, 2);
+  if (e.hasInj)  jnum(o, "inj", e.injMs, 2);
+  if (e.hasIgn)  jnum(o, "ign", e.ignDeg, 1);
+  if (e.hasO2)   jnum(o, "o2", e.o2V, 3);
+  if (e.hasTrim) { jnum(o, "stft", (e.stft - 1) * 100, 1); jnum(o, "ltft", (e.ltft - 1) * 100, 1); }
+  if (o.endsWith(",")) o.remove(o.length() - 1);
+  o += "},\"raw\":\"";
+  char h[4];
+  for (int i = 0; i < app.liveRawLen; i++) { snprintf(h, sizeof(h), "%02X", app.liveRaw[i]); o += h; }
+  o += "\",\"id\":"; jstr(o, app.ecmId);
+  o += ",\"fw\":"; jstr(o, FW_VERSION);
+  o += ",\"model\":";
+  if (app.set.model < BIKE_COUNT) {
+    char m[96];
+    snprintf(m, sizeof(m), "%s %s (%s)", bikeModels[app.set.model].name,
+             bikeModels[app.set.model].variant, bikeModels[app.set.model].code);
+    jstr(o, m);
+  } else jstr(o, "");
+  o += ",\"sd\":"; o += app.sdReady ? "true" : "false";
+  o += ",\"sdMB\":"; o += app.sdSizeMB;
+  o += ",\"log\":"; o += app.logging ? "true" : "false";
+  o += ",\"rows\":"; o += app.logRows;
+  o += ",\"logName\":"; jstr(o, app.logName);
+  o += ",\"sdMsg\":"; jstr(o, app.sdMsg);
+  o += ",\"bk\":{\"on\":"; o += app.bkActive ? "true" : "false";
+  o += ",\"pct\":"; o += app.bkPct;
+  o += ",\"ok\":"; o += app.bkOk;
+  o += ",\"file\":"; jstr(o, app.bkFile);
+  o += ",\"msg\":"; jstr(o, app.bkMsg);
+  o += "},\"logo\":"; o += app.hasLogo ? "true" : "false";
+  o += ",\"up\":"; o += millis() / 1000;
+  o += '}';
+  server->sendHeader("Cache-Control", "no-store");
+  server->send(200, "application/json", o);
+}
+
+// ---------------------------------------------------------------- DTC
+static void apiDtc() {
+  if (app.bkActive) { sendText(409, "กำลังสำรองข้อมูล รอให้เสร็จก่อน"); return; }
+  app.dtcPast = server->arg("past") == "1";
+  actReadDtc();
+  String o = "{\"n\":";
+  o += app.dtcCount;
+  o += ",\"codes\":[";
+  for (int i = 0; i < app.dtcCount; i++) { if (i) o += ','; jstr(o, app.dtc[i]); }
+  o += "],\"msg\":"; jstr(o, app.dtcMsg);
+  o += '}';
+  server->send(200, "application/json", o);
+}
+
+static void apiDtcClear() {
+  if (app.bkActive) { sendText(409, "กำลังสำรองข้อมูล รอให้เสร็จก่อน"); return; }
+  actClearDtc();
+  sendText(200, app.dtcMsg[0] ? app.dtcMsg : "ส่งคำสั่งแล้ว");
+  app.needFull = true;
+}
+
+// ---------------------------------------------------------------- logging
+static void apiLog() {
+  bool want = server->arg("on") == "1";
+  if (want != app.logging) actSdLogToggle();
+  if (want && !app.logging) { sendText(400, app.sdMsg); return; }
+  if (want && app.set.demo) {
+    sendText(200, "เริ่มแล้ว แต่โหมดสาธิตจะไม่บันทึกแถว ปิดโหมดสาธิตก่อน");
+    app.needFull = true;
+    return;
+  }
+  sendText(200, app.sdMsg);
+  app.needFull = true;
+}
+
+// ---------------------------------------------------------------- files
+// d = log | backup | ecu
+static void apiFiles() {
+  if (!app.sdReady) { server->send(200, "application/json", "{\"sd\":false,\"files\":[]}"); return; }
+  String d = server->arg("d");
+  const char *dir = d == "backup" ? "/backup" : d == "ecu" ? "/ecu" : "/";
+  bool isRoot = strcmp(dir, "/") == 0;
+  String o = "{\"sd\":true";
+  uint64_t used = SD.usedBytes(), total = SD.totalBytes();
+  o += ",\"freeMB\":"; o += (uint32_t)((total - used) / (1024ULL * 1024ULL));
+  o += ",\"files\":[";
+  fs::File root = SD.open(dir);
+  int n = 0;
+  if (root && root.isDirectory()) {
+    for (fs::File f = root.openNextFile(); f && n < 100; f = root.openNextFile()) {
+      String nm = baseName(f.name());
+      bool keep = !f.isDirectory() && !nm.startsWith(".");
+      if (keep && d == "log") keep = nm.startsWith("log") && nm.endsWith(".csv");
+      if (keep) {
+        String path = String(isRoot ? "" : dir) + "/" + nm;
+        if (n++) o += ',';
+        o += "{\"name\":"; jstr(o, nm.c_str());
+        o += ",\"path\":"; jstr(o, path.c_str());
+        o += ",\"size\":"; o += (uint32_t)f.size();
+        o += '}';
+      }
+      f.close();
+    }
+  }
+  if (root) root.close();
+  o += "]}";
+  server->sendHeader("Cache-Control", "no-store");
+  server->send(200, "application/json", o);
+}
+
+static void apiDownload() {
+  String p = server->arg("p");
+  if (!app.sdReady || !safePath(p)) { sendText(400, "ชื่อไฟล์ไม่ถูกต้อง"); return; }
+  if (app.logging && p == String("/") + app.logName) actSdLogFlush();   // download = rows so far
+  fs::File f = SD.open(p, FILE_READ);
+  if (!f) { sendText(404, "ไม่พบไฟล์"); return; }
+  server->sendHeader("Content-Disposition", "attachment; filename=\"" + baseName(p.c_str()) + "\"");
+  server->streamFile(f, p.endsWith(".csv") ? "text/csv" : p.endsWith(".txt") ? "text/plain" : "application/octet-stream");
+  f.close();
+}
+
+static void apiDelete() {
+  String p = server->arg("p");
+  if (!app.sdReady || !safePath(p)) { sendText(400, "ชื่อไฟล์ไม่ถูกต้อง"); return; }
+  if (app.logging && p == String("/") + app.logName) { sendText(409, "ไฟล์นี้กำลังบันทึกอยู่ หยุดก่อน"); return; }
+  if (app.bkActive && p == app.bkFile) { sendText(409, "ไฟล์นี้กำลังสำรองอยู่"); return; }
+  bool ok = SD.remove(p);
+  sendText(ok ? 200 : 500, ok ? "ลบแล้ว" : "ลบไม่สำเร็จ");
+}
+
+// upload a file from the phone into /ecu (prepared for a future ECU write)
+static fs::File upFile;
+static size_t upBytes = 0;
+static bool upOk = false;
+static String upName;
+
+static void apiUploadDone() {
+  if (!upOk) { sendText(400, "อัปโหลดไม่สำเร็จ (การ์ด/ชื่อไฟล์)"); return; }
+  char m[96];
+  snprintf(m, sizeof(m), "บันทึก %s แล้ว (%u ไบต์)", upName.c_str(), (unsigned)upBytes);
+  sendText(200, m);
+}
+
+static void apiUploadChunk() {
+  HTTPUpload &up = server->upload();
+  if (up.status == UPLOAD_FILE_START) {
+    upBytes = 0; upOk = false;
+    String nm = baseName(up.filename.c_str());
+    String clean;
+    for (size_t i = 0; i < nm.length() && clean.length() < 40; i++) {
+      char c = nm[i];
+      clean += (isalnum((unsigned char)c) || c == '.' || c == '-' || c == '_') ? c : '_';
+    }
+    if (clean.length() == 0 || clean.startsWith(".")) clean = "ecu" + clean;
+    upName = clean;
+    if (!app.sdReady) return;
+    SD.mkdir("/ecu");
+    String p = "/ecu/" + clean;
+    if (SD.exists(p)) SD.remove(p);
+    upFile = SD.open(p, FILE_WRITE);
+    upOk = (bool)upFile;
+  } else if (up.status == UPLOAD_FILE_WRITE) {
+    if (upFile) {
+      size_t w = upFile.write(up.buf, up.currentSize);
+      upBytes += w;
+      if (w != up.currentSize) upOk = false;
+    }
+  } else if (up.status == UPLOAD_FILE_END || up.status == UPLOAD_FILE_ABORTED) {
+    if (upFile) upFile.close();
+    if (up.status == UPLOAD_FILE_ABORTED) upOk = false;
+  }
+}
+
+// ---------------------------------------------------------------- backup
+static void apiBackup() {
+  actBackupStart();
+  sendText(app.bkActive ? 200 : 400, app.bkMsg);
+  app.needFull = true;
+}
+
+// ---------------------------------------------------------------- gauge firmware + logo
+static void apiUpdateDone() {
+  bool ok = !Update.hasError();
+  sendText(ok ? 200 : 500, ok ? "สำเร็จ เกจกำลังรีสตาร์ต..." : "ไม่สำเร็จ ใช้ไฟล์ -ota.bin");
+  if (ok) { delay(600); ESP.restart(); }
+}
+
+static void apiUpdateChunk() {
+  HTTPUpload &up = server->upload();
+  if (up.status == UPLOAD_FILE_START) Update.begin(UPDATE_SIZE_UNKNOWN);
+  else if (up.status == UPLOAD_FILE_WRITE) Update.write(up.buf, up.currentSize);
+  else if (up.status == UPLOAD_FILE_END) Update.end(true);
+  else if (up.status == UPLOAD_FILE_ABORTED) Update.abort();
+}
+
+static fs::File logoUpload;
+static size_t logoBytes = 0;
+
+static void apiLogoDone() {
+  bool ok = logoBytes == LOGO_BYTES;
+  if (ok) { LittleFS.remove(LOGO_FILE); LittleFS.rename("/logo.tmp", LOGO_FILE); app.hasLogo = true; }
+  else LittleFS.remove("/logo.tmp");
+  sendText(ok ? 200 : 400, ok ? "บันทึกโลโก้แล้ว" : "ไฟล์ไม่ครบ ลองใหม่");
+}
+
+static void apiLogoChunk() {
+  HTTPUpload &up = server->upload();
+  if (up.status == UPLOAD_FILE_START) { logoBytes = 0; logoUpload = LittleFS.open("/logo.tmp", "w"); }
+  else if (up.status == UPLOAD_FILE_WRITE && logoUpload) logoBytes += logoUpload.write(up.buf, up.currentSize);
+  else if ((up.status == UPLOAD_FILE_END || up.status == UPLOAD_FILE_ABORTED) && logoUpload) logoUpload.close();
+}
+
+static void apiLogoDelete() {
+  LittleFS.remove(LOGO_FILE);
+  app.hasLogo = false;
+  sendText(200, "ลบโลโก้แล้ว");
+}
+
+// ---------------------------------------------------------------- start / stop
+void webStart() {
+  if (server) return;
+  WiFi.mode(WIFI_AP);
+  WiFi.softAP(AP_SSID, AP_PASS);
+  server = new WebServer(80);
+  server->on("/", HTTP_GET, []() {
+    server->sendHeader("Cache-Control", "no-cache");
+    server->send_P(200, "text/html; charset=utf-8", webPage);
+  });
+  server->on("/api/live", HTTP_GET, apiLive);
+  server->on("/api/dtc", HTTP_GET, apiDtc);
+  server->on("/api/dtc/clear", HTTP_POST, apiDtcClear);
+  server->on("/api/log", HTTP_POST, apiLog);
+  server->on("/api/files", HTTP_GET, apiFiles);
+  server->on("/api/dl", HTTP_GET, apiDownload);
+  server->on("/api/del", HTTP_POST, apiDelete);
+  server->on("/api/upload", HTTP_POST, apiUploadDone, apiUploadChunk);
+  server->on("/api/backup", HTTP_POST, apiBackup);
+  server->on("/update", HTTP_POST, apiUpdateDone, apiUpdateChunk);
+  server->on("/logo", HTTP_POST, apiLogoDone, apiLogoChunk);
+  server->on("/logo/delete", HTTP_POST, apiLogoDelete);
+  server->onNotFound([]() { server->sendHeader("Location", "/"); server->send(302); });
+  server->begin();
+  app.webOn = true;
+}
+
+void webStop() {
+  if (!server) return;
+  server->stop();
+  delete server;
+  server = nullptr;
+  WiFi.softAPdisconnect(true);
+  WiFi.mode(WIFI_OFF);
+  app.webOn = false;
+}
+
+void webLoop() {
+  if (server) server->handleClient();
+}

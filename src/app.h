@@ -3,7 +3,11 @@
 #include <stdint.h>
 
 #define BRAND_NAME "อู่ช่างวัตร ฟรีดอม"
-#define FW_VERSION "0.7.2"
+#define FW_VERSION "0.8.0"
+
+// uploaded boot logo: raw RGB565, 320x240, in LittleFS (or /logo.raw on SD)
+#define LOGO_FILE  "/logo.raw"
+#define LOGO_BYTES (320 * 240 * 2)
 
 struct EcuData {
   bool     valid = false;
@@ -20,6 +24,7 @@ struct EcuData {
 struct Settings {
   bool     demo = true, invTx = false, invColor = false, flipTouch = false, night = false;
   bool     showLogo = true;       // show the uploaded logo at power-on
+  bool     phoneApp = false;      // keep WiFi on so the phone web app can connect
   uint8_t  bright = 100;          // percent
   uint16_t maxRpm = 10000;
   uint8_t  model = 255;          // index into bikeModels (models.h), 255 = not chosen
@@ -102,6 +107,18 @@ struct App {
   int      calStep = 0;                    // which corner we're collecting (0..2), transient
   int      calA[3] = {0, 0, 0};            // raw a-channel per corner, transient
   int      calB[3] = {0, 0, 0};            // raw b-channel per corner, transient
+  // phone web app (webapp.cpp)
+  bool     webOn = false;           // WiFi AP + web server running
+  uint8_t  liveRaw[64];             // last good table-0x11 frame, for the detailed view
+  uint8_t  liveRawLen = 0;
+  uint16_t liveHz = 0;              // good live-data reads per second
+  // ECU table backup (read-only scan of tables 0x00..0xFF to the SD card)
+  bool     bkActive = false;
+  int      bkTable = 0;             // next table to read
+  int      bkOk = 0;                // tables that answered
+  int      bkPct = 0;
+  char     bkFile[40] = "";         // e.g. /backup/bk000.txt
+  char     bkMsg[128] = "";
 };
 
 extern App app;
@@ -133,6 +150,14 @@ void actConnectEcu();        // ECU TOOL: wake the ECU and read its ID (read-onl
 // SD card actions (main.cpp, stubbed in the simulator)
 void actSdInit();            // (re)mount the card, fill app.sdReady/sdSizeMB
 void actSdLogToggle();       // start/stop CSV logging
+void actSdLogFlush();        // write buffered log rows to the card
 void actSdListFw();          // scan the card for .bin files into app.sdFiles
 void actSdFlash(int idx);    // flash app.sdFiles[idx] into the ESP32 (blocking)
+// Phone web app (webapp.cpp, stubbed in the simulator)
+void webStart();             // WiFi AP "HondaGauge" + web server (idempotent)
+void webStop();
+void webLoop();              // serve requests; call every loop
+// ECU backup (main.cpp)
+void actBackupStart();       // begin scanning tables into /backup/bkNNN.txt
+void actBackupStep();        // read one table; main loop calls it while bkActive
 uint32_t nowMs();

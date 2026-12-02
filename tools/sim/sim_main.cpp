@@ -24,6 +24,12 @@ void actSdLogToggle() {}
 void actSdListFw() {}
 void actSdFlash(int) {}
 void actConnectEcu() {}
+void actSdLogFlush() {}
+void actBackupStart() {}
+void actBackupStep() {}
+void webStart() { app.webOn = true; }
+void webStop() { app.webOn = false; }
+void webLoop() {}
 
 static void save(const char *name) {
   char p[128]; snprintf(p, sizeof(p), "%s/%s.ppm", getenv("OUT") ? getenv("OUT") : ".", name);

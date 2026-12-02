@@ -170,3 +170,15 @@ bool HondaKLine::readEcmId(char *out, size_t n) {
   snprintf(out, n, "%02X %02X %02X %02X %02X", b[0], b[1], b[2], b[3], b[4]);
   return true;
 }
+
+bool HondaKLine::probeTable(uint8_t table, uint8_t *frame, uint8_t &frameLen) {
+  const uint8_t req[] = {0x72, 0x00, 0x71, table};
+  frameLen = 0;
+  lastFrameLen = 0;
+  bool ok = command(req, sizeof(req), frame, frameLen);
+  if (!ok && lastFrameLen && frameLen == 0) {   // keep a bad-checksum frame for the file
+    memcpy(frame, lastFrame, lastFrameLen);
+    frameLen = lastFrameLen;
+  }
+  return ok && frameLen >= 5 && frame[2] == 0x71;
+}

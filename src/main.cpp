@@ -7,7 +7,6 @@
 #include <TFT_eSPI.h>
 #include <Preferences.h>
 #include <WiFi.h>
-#include <WebServer.h>
 #include <Update.h>
 #include <LittleFS.h>
 #include <FS.h>
@@ -32,7 +31,6 @@ App app;
 static SPIClass sdSpi(VSPI);
 static Preferences prefs;
 static HondaKLine kline;
-static WebServer *server = nullptr;
 
 uint32_t nowMs() { return millis(); }
 
@@ -46,6 +44,7 @@ static void loadAll() {
   s.flipTouch = prefs.getBool("flipT", false);
   s.night     = prefs.getBool("night", false);
   s.showLogo  = prefs.getBool("logo", true);
+  s.phoneApp  = prefs.getBool("app", false);
   s.model     = prefs.getUChar("model", 255);
   s.bright    = prefs.getUChar("bright", 100);
   s.maxRpm    = prefs.getUShort("maxRpm", 10000);
@@ -87,6 +86,7 @@ void actSaveSettings() {
   prefs.putBool("flipT", s.flipTouch);
   prefs.putBool("night", s.night);
   prefs.putBool("logo", s.showLogo);
+  prefs.putBool("app", s.phoneApp);
   prefs.putUChar("model", s.model);
   prefs.putUChar("bright", s.bright);
   prefs.putUShort("maxRpm", s.maxRpm);
@@ -171,8 +171,6 @@ void actReadRaw() {
 // ---------------------------------------------------------------- WiFi update + logo
 // The logo is converted in the phone's browser (resize to 320x240, RGB565),
 // so the board only stores raw pixels: no JPG/PNG decoder needed here.
-#define LOGO_FILE  "/logo.raw"
-#define LOGO_BYTES (320 * 240 * 2)
 
 // ---------------------------------------------------------------- SD card
 // Card lives on VSPI (18/19/23/5). Touch was moved to software SPI so the two
@@ -265,6 +263,8 @@ void actSdLogToggle() {
   snprintf(app.sdMsg, sizeof(app.sdMsg), "บันทึกลง %s", app.logName);
 }
 
+void actSdLogFlush() { if (app.logging && logFile) logFile.flush(); }
+
 static void sdLogRow() {
   if (!app.logging || !logFile) return;
   const EcuData &e = app.ecu;
@@ -322,42 +322,6 @@ void actSdFlash(int idx) {
   }
 }
 
-static const char otaPage[] PROGMEM = R"HTML(<!DOCTYPE html><html><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Gauge</title>
-<style>body{font-family:sans-serif;background:#0b1119;color:#e8eff6;margin:0;padding:16px}
-h2{margin:0 0 4px}section{background:#18233a;border:1px solid #425c7a;border-radius:10px;padding:14px;margin:14px 0}
-button,input[type=submit]{background:#5c92c4;color:#0b1119;border:0;border-radius:8px;padding:10px 16px;font-size:16px;margin:6px 6px 0 0}
-.red{background:#e8484e;color:#fff}canvas{width:100%;max-width:320px;border:1px solid #425c7a;border-radius:6px;display:block;margin:10px 0}
-select,input{font-size:15px;margin:6px 0}small{color:#889eb6}</style></head><body>
-<h2>)HTML" BRAND_NAME R"HTML(</h2><small>Honda K-Line smart gauge</small>
-<section><b>เปลี่ยนโลโก้ตอนเปิดเครื่อง</b><br>
-<input type="file" id="img" accept="image/*"><br>
-<select id="fit"><option value="contain">พอดีจอ (เห็นทั้งรูป)</option><option value="cover">เต็มจอ (ตัดขอบ)</option></select>
-<input type="color" id="bg" value="#0b1119"> สีพื้นหลัง
-<canvas id="cv" width="320" height="240"></canvas>
-<button id="up">บันทึกโลโก้</button><button id="del" class="red">ลบโลโก้</button>
-<p id="st"></p></section>
-<section><b>อัปเดตเฟิร์มแวร์</b><br><small>ใช้ไฟล์ที่ลงท้ายด้วย -ota.bin</small>
-<form method="POST" action="/update" enctype="multipart/form-data">
-<input type="file" name="fw" accept=".bin"><br><input type="submit" value="อัปโหลดเฟิร์มแวร์"></form></section>
-<script>
-var cv=document.getElementById('cv'),cx=cv.getContext('2d'),im=null,st=document.getElementById('st');
-function draw(){cx.fillStyle=document.getElementById('bg').value;cx.fillRect(0,0,320,240);if(!im)return;
-var f=document.getElementById('fit').value,s=f=='cover'?Math.max(320/im.width,240/im.height):Math.min(320/im.width,240/im.height);
-var w=im.width*s,h=im.height*s;cx.drawImage(im,(320-w)/2,(240-h)/2,w,h);}
-document.getElementById('img').onchange=function(e){var r=new FileReader();r.onload=function(){im=new Image();im.onload=draw;im.src=r.result;};r.readAsDataURL(e.target.files[0]);};
-document.getElementById('fit').onchange=draw;document.getElementById('bg').oninput=draw;draw();
-document.getElementById('up').onclick=function(){if(!im){st.textContent='เลือกรูปก่อน';return;}
-var d=cx.getImageData(0,0,320,240).data,b=new Uint8Array(320*240*2);
-for(var i=0,j=0;i<d.length;i+=4,j+=2){var v=((d[i]&248)<<8)|((d[i+1]&252)<<3)|(d[i+2]>>3);b[j]=v&255;b[j+1]=v>>8;}
-var fd=new FormData();fd.append('logo',new Blob([b]),'logo.raw');st.textContent='กำลังส่ง...';
-fetch('/logo',{method:'POST',body:fd}).then(function(r){return r.text();}).then(function(t){st.textContent=t;}).catch(function(){st.textContent='ส่งไม่สำเร็จ';});};
-document.getElementById('del').onclick=function(){fetch('/logo/delete',{method:'POST'}).then(function(r){return r.text();}).then(function(t){st.textContent=t;});};
-</script></body></html>)HTML";
-
-static fs::File logoUpload;
-static size_t logoBytes = 0;
-
 void actShowLogo() {
   if (sdShowLogo()) return;           // card takes priority
   fs::File f = LittleFS.open(LOGO_FILE, "r");
@@ -366,42 +330,72 @@ void actShowLogo() {
   f.close();
 }
 
-void actStartOta() {
-  WiFi.mode(WIFI_AP);
-  WiFi.softAP("HondaGauge", "12345678");
-  server = new WebServer(80);
-  server->on("/", HTTP_GET, []() { server->send_P(200, "text/html; charset=utf-8", otaPage); });
-  server->on("/update", HTTP_POST,
-    []() {
-      server->send(200, "text/plain; charset=utf-8", Update.hasError() ? "ไม่สำเร็จ" : "สำเร็จ กำลังรีสตาร์ต...");
-      delay(500);
-      if (!Update.hasError()) ESP.restart();
-    },
-    []() {
-      HTTPUpload &up = server->upload();
-      if (up.status == UPLOAD_FILE_START) Update.begin(UPDATE_SIZE_UNKNOWN);
-      else if (up.status == UPLOAD_FILE_WRITE) Update.write(up.buf, up.currentSize);
-      else if (up.status == UPLOAD_FILE_END) Update.end(true);
-    });
-  server->on("/logo", HTTP_POST,
-    []() {
-      bool ok = logoBytes == LOGO_BYTES;
-      if (ok) { LittleFS.remove(LOGO_FILE); LittleFS.rename("/logo.tmp", LOGO_FILE); app.hasLogo = true; }
-      else LittleFS.remove("/logo.tmp");
-      server->send(200, "text/plain; charset=utf-8", ok ? "บันทึกโลโก้แล้ว กด ออก บนจอเพื่อดู" : "ไฟล์ไม่ครบ ลองใหม่");
-    },
-    []() {
-      HTTPUpload &up = server->upload();
-      if (up.status == UPLOAD_FILE_START) { logoBytes = 0; logoUpload = LittleFS.open("/logo.tmp", "w"); }
-      else if (up.status == UPLOAD_FILE_WRITE && logoUpload) logoBytes += logoUpload.write(up.buf, up.currentSize);
-      else if (up.status == UPLOAD_FILE_END && logoUpload) logoUpload.close();
-    });
-  server->on("/logo/delete", HTTP_POST, []() {
-    LittleFS.remove(LOGO_FILE);
-    app.hasLogo = false;
-    server->send(200, "text/plain; charset=utf-8", "ลบโลโก้แล้ว");
-  });
-  server->begin();
+// SET > WiFi > update/logo: the phone web app now holds the update and logo
+// tools too, so this just makes sure WiFi is up and shows the help screen.
+void actStartOta() { webStart(); }
+
+// ---------------------------------------------------------------- ECU table backup
+// Read-only. Asks the ECU for every diagnostic table 0x00..0xFF and writes each
+// reply frame as hex into /backup/bkNNN.txt. This is NOT a flash/EEPROM dump:
+// that needs the ECU's programming protocol, which is not verified yet.
+static fs::File bkOut;
+static int bkMiss = 0;            // tables in a row with no reply at all
+
+static void bkFinish(bool ok, const char *msg) {
+  if (bkOut) {
+    bkOut.printf("# end: %d of 256 tables answered%s\n", app.bkOk, ok ? "" : " (stopped early)");
+    bkOut.close();
+  }
+  app.bkActive = false;
+  app.bkPct = ok ? 100 : app.bkPct;
+  strlcpy(app.bkMsg, msg, sizeof(app.bkMsg));
+  app.link = kline.state() == K_CONNECTED ? LINK_OK : LINK_NONE;
+}
+
+void actBackupStart() {
+  if (app.bkActive) return;
+  app.bkPct = 0;
+  if (app.set.demo) { strcpy(app.bkMsg, "ปิดโหมดสาธิตก่อน (ตั้งค่า > ECU)"); return; }
+  if (!app.sdReady) { strcpy(app.bkMsg, "ไม่พบการ์ด SD"); return; }
+  if (!ensureLink()) { snprintf(app.bkMsg, sizeof(app.bkMsg), "ต่อ ECU ไม่ได้: %s", kline.lastError()); return; }
+  SD.mkdir("/backup");
+  int i = 0;
+  for (; i < 1000; i++) { snprintf(app.bkFile, sizeof(app.bkFile), "/backup/bk%03d.txt", i); if (!SD.exists(app.bkFile)) break; }
+  bkOut = SD.open(app.bkFile, FILE_WRITE);
+  if (!bkOut) { strcpy(app.bkMsg, "สร้างไฟล์ไม่ได้"); app.bkFile[0] = 0; return; }
+  bkOut.printf("# Honda K-Line table backup, gauge fw %s\n", FW_VERSION);
+  bkOut.printf("# ecm_id: %s\n", app.ecmId[0] ? app.ecmId : "?");
+  if (app.set.model < BIKE_COUNT)
+    bkOut.printf("# model: %s %s (%s)\n", bikeModels[app.set.model].name, bikeModels[app.set.model].variant, bikeModels[app.set.model].code);
+  bkOut.print("# table,status,reply frame (hex)\n");
+  app.bkTable = 0; app.bkOk = 0; bkMiss = 0;
+  app.ecu.valid = false;
+  app.bkActive = true;
+  strcpy(app.bkMsg, "กำลังอ่านตาราง...");
+}
+
+void actBackupStep() {
+  if (!app.bkActive) return;
+  if (!bkOut) { bkFinish(false, "ไฟล์ถูกปิด หยุดสำรอง"); return; }
+  uint8_t fr[64], n = 0;
+  int t = app.bkTable;
+  bool ok = kline.probeTable((uint8_t)t, fr, n);
+  bkOut.printf("%02X,%s,", t, ok ? "OK" : (n ? "BAD" : "NONE"));
+  for (int i = 0; i < n; i++) bkOut.printf("%02X", fr[i]);
+  bkOut.print("\n");
+  if (ok) { app.bkOk++; bkMiss = 0; }
+  else if (n == 0 && ++bkMiss >= 8) {           // silent for a while: link may have dropped
+    bkMiss = 0;
+    if (!kline.connect()) { bkFinish(false, "ECU หยุดตอบ หยุดสำรอง (ไฟล์ที่ได้ยังใช้ได้)"); return; }
+  }
+  app.bkTable++;
+  app.bkPct = app.bkTable * 100 / 256;
+  if ((app.bkTable & 0x0F) == 0) bkOut.flush();
+  if (app.bkTable > 255) {
+    char m[96];
+    snprintf(m, sizeof(m), "สำเร็จ อ่านได้ %d ตาราง", app.bkOk);
+    bkFinish(true, m);
+  }
 }
 
 // ---------------------------------------------------------------- data
@@ -432,7 +426,7 @@ static void makeDemo() {
 }
 
 static void pollEcu() {
-  if (app.set.demo) { app.link = LINK_DEMO; makeDemo(); return; }
+  if (app.set.demo) { app.link = LINK_DEMO; makeDemo(); app.liveHz = 12; app.liveRawLen = 0; return; }
   static uint32_t lastTry = 0;
   static int fails = 0;
   if (kline.state() != K_CONNECTED) {
@@ -442,7 +436,14 @@ static void pollEcu() {
     else app.link = LINK_NONE;
     return;
   }
-  if (kline.readLiveData(app.ecu)) { fails = 0; app.link = LINK_OK; }
+  static uint32_t hzT0 = 0;
+  static uint16_t hzCount = 0;
+  if (millis() - hzT0 >= 1000) { hzT0 = millis(); app.liveHz = hzCount; hzCount = 0; }
+  if (kline.readLiveData(app.ecu)) {
+    fails = 0; app.link = LINK_OK; hzCount++;
+    app.liveRawLen = kline.lastFrameLen;
+    memcpy(app.liveRaw, kline.lastFrame, kline.lastFrameLen);
+  }
   else if (++fails > 3) { fails = 0; kline.setInvertTx(app.set.invTx); app.link = LINK_NONE; app.ecu.valid = false; }
 }
 
@@ -583,15 +584,18 @@ void setup() {
   if (app.hasLogo && app.set.showLogo) { actShowLogo(); delay(2500); }
   else { splash(); delay(1500); }
   app.link = app.set.demo ? LINK_DEMO : LINK_NONE;
+  if (app.set.phoneApp) webStart();  // phone app: WiFi up from power-on
   if (!app.calDone) { app.screen = SCR_CALIB; app.calStep = 0; }   // first run: calibrate touch
   app.needFull = true;
 }
 
 void loop() {
   int x, y;
+  webLoop();                           // phone web app (no-op when WiFi is off)
   if (app.screen == SCR_OTA) {
     if (app.needFull) { app.needFull = false; uiDrawFull(); }
-    if (server) server->handleClient();
+    webLoop();
+    if (app.bkActive) actBackupStep();
     if (getTouch(x, y) && x > 90 && x < 230 && y > 190) ESP.restart();
     return;
   }
@@ -604,7 +608,8 @@ void loop() {
   static uint32_t lastPoll = 0;
   if (millis() - lastPoll > (app.set.demo ? 80 : 100)) {
     lastPoll = millis();
-    pollEcu();
+    if (app.bkActive) actBackupStep();  // backup owns the K-Line until it ends
+    else pollEcu();
     trackStats();
     sampleHistory();
     if (app.logging && app.ecu.valid && !app.set.demo) {
