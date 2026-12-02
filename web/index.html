@@ -100,16 +100,20 @@ table.afr td.live{box-shadow:0 0 0 2px #fff inset}
 </style></head><body>
 <header><span class="dot" id="dot"></span><b>อู่ช่างวัตร ฟรีดอม</b><div id="st">กำลังเชื่อมต่อ...</div></header>
 <main id="main">
+<div class="chips" id="anaBar" style="margin:0 0 10px"><button data-sub="live">เกจ / ดาต้าสด</button><button data-sub="afr">AFR LOG</button><button data-sub="rec">อัดไฟล์</button></div>
+<div id="moreBar" style="margin:0 0 8px"><button class="g" style="padding:6px 12px" onclick="showTab('more')">‹ เพิ่มเติม</button></div>
 
 <!-- ================= LIVE ================= -->
-<section class="tab on" id="t-live">
+<section class="tab" id="t-live">
+ <div class="chips" style="margin:0 0 8px"><button id="vDig" class="on">ดิจิทัล</button><button id="vAna">อนาล็อก</button></div>
+ <div id="anaBox" style="display:none;margin-bottom:10px"><canvas id="ag" height="300"></canvas></div>
  <div class="grid" id="cards"></div>
  <div class="card"><h3 id="chT">กราฟ</h3><canvas id="ch" height="170"></canvas>
   <div class="row" style="margin-top:6px"><button class="g" id="pause">หยุดชั่วคราว</button><button class="g" id="rst">ล้างค่าต่ำ/สูงสุด</button></div>
   <div class="msg">แตะช่องค่าด้านบนเพื่อเปลี่ยนกราฟ</div></div>
  <div class="card"><h3>ข้อมูลดิบ ตาราง 0x11</h3><div class="hex" id="rawF">--</div>
   <table class="raw" id="rawT"></table></div>
- <div class="card"><h3>รหัสเสีย (DTC)</h3>
+ <div class="card" id="dtcCard"><h3>รหัสปัญหา (DTC)</h3>
   <div class="row"><button id="dR">อ่านรหัสปัจจุบัน</button><button class="g" id="dP">อ่านรหัสในอดีต</button><button class="r" id="dC">ล้างรหัส</button></div>
   <div class="codes" id="dL"></div><div class="msg" id="dM"></div></div>
 </section>
@@ -198,22 +202,78 @@ table.afr td.live{box-shadow:0 0 0 2px #fff inset}
  </div>
 </section>
 
-<!-- ================= FILES (backup + write) ================= -->
+<!-- ================= HOME ================= -->
+<section class="tab on" id="t-home">
+ <div class="card"><h3>สถานะ</h3>
+  <div class="row" style="gap:10px"><span class="dot" id="hDot" style="width:14px;height:14px"></span><b id="hLink" style="font-size:18px">ยังไม่เชื่อมต่อ</b></div>
+  <div class="kv" style="margin-top:8px"><b>รหัสกล่อง (ECM ID)</b><span id="hId">-</span><b>รุ่นรถ</b><span id="hModel">-</span><b>การ์ด SD</b><span id="hSd">-</span><b>ไฟล์ที่เลือก</b><span id="hFile">-</span></div>
+  <div class="row" style="margin-top:8px"><button id="hConn">🔌 เชื่อมต่อ ECU</button></div><div class="msg" id="hMsg"></div></div>
+ <div class="grid">
+  <button class="g" data-go="live" style="padding:16px">📈<br>ดาต้าสด / เกจ</button><button class="g" data-go="live" data-dtc="1" style="padding:16px">⚠️<br>รหัสปัญหา DTC</button>
+  <button class="g" data-go="tune" style="padding:16px">🎛<br>ตารางจูน</button><button class="g" data-go="afr" style="padding:16px">🔥<br>AFR LOG</button></div>
+ <div class="card"><h3>งานล่าสุด</h3><div id="hJobs"></div></div>
+</section>
+
+<!-- ================= FILES ================= -->
 <section class="tab" id="t-files">
- <div class="card"><h3>สำรองข้อมูลจากกล่อง ECU</h3>
-  <div class="msg" style="color:var(--tx)">อ่านตารางข้อมูลทุกตาราง (0x00–0xFF) จากกล่องผ่าน K-Line แล้วเก็บลงการ์ดในโฟลเดอร์ /backup <b>อ่านอย่างเดียว ไม่เขียนอะไรลงกล่อง</b> ใช้เวลาประมาณ 1–2 นาที ระหว่างนี้หน้าเกจจะไม่อัปเดตค่า</div>
-  <div class="msg">หมายเหตุ: นี่คือการสำรองตารางวินิจฉัย ยังไม่ใช่การดูดไฟล์แมพเต็มกล่อง</div>
+ <div class="card"><h3>เพิ่มไฟล์จากเครื่อง</h3>
+  <div class="msg">ไฟล์ .bin ของกล่อง หรือ .xdf สำหรับตารางจูน จะเก็บไว้ในการ์ดของเกจ (/ecu)</div>
+  <input type="file" id="upF"><div class="prog"><i id="upP"></i></div>
+  <button id="upB">อัปโหลดเข้าการ์ด</button><div class="msg" id="upM"></div></div>
+ <div class="card"><h3>คลังไฟล์ในเกจ</h3>
+  <div class="row"><select id="fModel"><option value="">ทุกรุ่น</option></select><button class="g" onclick="files('ecu')">รีเฟรช</button></div>
+  <div id="fl-ecu"></div></div>
+ <div class="card" id="fDet" style="display:none"><h3>รายละเอียดไฟล์</h3><div class="kv" id="fDetKv"></div>
+  <div class="row" style="margin-top:8px"><button id="fUse">ใช้ไฟล์นี้</button><button class="g" id="fGoFlash">ไปหน้าแฟลช</button><button class="g" id="fGoTune">เปิดในตารางจูน</button></div></div>
+</section>
+
+<!-- ================= FLASH ================= -->
+<section class="tab" id="t-flash">
+ <div class="card"><h3>1 · เชื่อมต่อ</h3>
+  <div class="kv"><b>สถานะกล่อง</b><span id="flLink">-</span><b>ECM ID</b><span id="flId">-</span></div>
+  <button class="g" id="flConn">🔌 เชื่อมต่อ ECU</button><div class="msg" id="flConnM"></div></div>
+ <div class="card"><h3>2 · เลือกไฟล์</h3>
+  <div class="kv"><b>ไฟล์เป้าหมาย</b><span id="flFile">ยังไม่ได้เลือก</span><b>ขนาด</b><span id="flSize">-</span><b>ตรงรุ่นรถ</b><span id="flMatch">-</span></div>
+  <button class="g" onclick="showTab('files')">📁 เลือกไฟล์</button></div>
+ <div class="card warn"><h3>3 · แฟลช</h3>
+  <div class="prog"><i id="flP"></i></div>
+  <div class="row"><button disabled>🔒 เริ่มแฟลช</button><button disabled>🔒 ดูดไฟล์รอม</button></div>
+  <div class="msg" style="color:var(--tx)">ยังล็อกไว้: ต้องทดสอบโปรโตคอลเขียน/อ่านรอมกับกล่องจริงบนชุดทดสอบให้ผ่านก่อน การเขียนกล่อง ECU มีความเสี่ยง ถ้าไฟล์ไม่ตรงรุ่นหรือไฟดับกลางทาง กล่องอาจเสียถาวร</div></div>
+ <div class="card"><h3>สำรองตารางจากกล่อง (อ่านอย่างเดียว)</h3>
+  <div class="msg" style="color:var(--tx)">อ่านตาราง 0x00–0xFF ผ่าน K-Line เก็บลง /backup ใช้เวลา 1–2 นาที ไม่เขียนอะไรลงกล่อง (ยังไม่ใช่ไฟล์รอมเต็ม)</div>
   <div class="prog"><i id="bkP"></i></div>
   <div class="row"><button id="bkB">เริ่มสำรอง</button><a class="btn g" id="bkDl" style="display:none">ดาวน์โหลดไฟล์ล่าสุด</a></div>
   <div class="msg" id="bkM"></div></div>
  <div class="card"><h3>ไฟล์สำรองในการ์ด</h3><div class="row"><button class="g" onclick="files('backup')">รีเฟรช</button></div><div id="fl-backup"></div></div>
- <div class="card warn"><h3>เขียนไฟล์ลง ECU — ล็อกไว้</h3>
-  <div class="msg" style="color:var(--tx)">ปุ่มเขียนลงกล่องยังปิดอยู่จนกว่าจะทดสอบโปรโตคอลกับกล่องจริงบนชุดทดสอบผ่าน ถ้าเขียนผิดหรือไฟดับกลางทาง กล่องอาจเสียถาวร</div></div>
- <div class="card"><h3>อัปโหลดไฟล์จากมือถือเข้าการ์ด (/ecu)</h3>
-  <div class="msg">ไฟล์ .bin ของกล่อง และไฟล์ .xdf สำหรับหน้าจูน</div>
-  <input type="file" id="upF"><div class="prog"><i id="upP"></i></div>
-  <button id="upB">อัปโหลดเข้าการ์ด</button><div class="msg" id="upM"></div></div>
- <div class="card"><h3>ไฟล์ในโฟลเดอร์ /ecu</h3><div class="row"><button class="g" onclick="files('ecu')">รีเฟรช</button></div><div id="fl-ecu"></div></div>
+</section>
+
+<!-- ================= MORE ================= -->
+<section class="tab" id="t-more">
+ <div class="card" style="padding:4px 12px">
+  <div class="it" data-go="tune"><span class="ic">🎛</span><span class="t">ตารางจูน<small>แก้ตารางในไฟล์ .bin ด้วย XDF</small></span>›</div>
+  <div class="it" data-go="hist"><span class="ic">🕘</span><span class="t">ประวัติการใช้งาน<small>งานที่ทำผ่านแอพนี้</small></span>›</div>
+  <div class="it" data-go="g"><span class="ic">⚙️</span><span class="t">ตั้งค่าเกจ<small>โลโก้ ทัช อัปเดตเฟิร์มแวร์</small></span>›</div>
+  <div class="it" data-go="guide"><span class="ic">🔌</span><span class="t">การเชื่อมต่อ<small>วิธีต่อสาย K-Line ไวด์แบนด์ และ WiFi</small></span>›</div>
+  <div class="it" data-go="about"><span class="ic">ℹ️</span><span class="t">เกี่ยวกับ<small>เวอร์ชัน ล้างข้อมูลในเครื่อง</small></span>›</div></div>
+</section>
+
+<section class="tab" id="t-hist">
+ <div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">ประวัติการใช้งาน</h3><button class="g" id="hiClr">ล้าง</button></div><div id="hiL"></div></div>
+</section>
+
+<section class="tab" id="t-guide">
+ <div class="card"><h3>สาย K-Line (ช่อง Expansion ของบอร์ด)</h3>
+  <div class="kv"><b>IO27</b><span>TX ของโมดูล K-Line</span><b>IO22</b><span>RX ของโมดูล K-Line</span><b>3.3V</b><span>VCC ฝั่งลอจิก (L9637D/โมดูลสำเร็จ)</span><b>GND</b><span>กราวด์ร่วมกับรถ</span></div>
+  <div class="msg">TX กลับขั้ว (ตั้งค่า → ECU บนจอเกจ): ปิด = L9637D/โมดูลสำเร็จ · เปิด = วงจรทรานซิสเตอร์</div></div>
+ <div class="card"><h3>ไฟเลี้ยงเกจ</h3><div class="msg" style="color:var(--tx)">12V รถ → Mini560 (5V) → ขา VIN + GND ของบอร์ด ห้ามต่อ 12V เข้าบอร์ดตรง</div></div>
+ <div class="card"><h3>ไวด์แบนด์ AFR (ถ้ามี)</h3><div class="msg" style="color:var(--tx)">สัญญาณ 0–5V จากกล่องไวด์แบนด์ → R 10k → IO35 (ช่อง P3) และ IO35 → R 20k → GND (ไม่เกิน 3.3V) ต่อกราวด์ร่วม แล้วตั้งค่าในหน้า AFR LOG ⚙</div></div>
+ <div class="card"><h3>เปิดแอพนี้</h3><div class="msg" style="color:var(--tx)">จอเกจ: ตั้งค่า → WiFi → แอพมือถือ = เปิด (หรือกดปุ่ม BOOT ค้าง 1.5 วินาที) · มือถือต่อ WiFi HondaGauge รหัส 12345678 · เปิด Chrome ไปที่ 192.168.4.1 · ปักหมุดหน้าแรก: เมนู ⋮ ของ Chrome → เพิ่มลงในหน้าจอหลัก</div></div>
+</section>
+
+<section class="tab" id="t-about">
+ <div class="card"><h3>เกี่ยวกับ</h3><div class="kv"><b>แอพ</b><span>อู่ช่างวัตร ฟรีดอม · Honda K-Line</span><b>เฟิร์มแวร์เกจ</b><span id="abFw">-</span></div>
+  <div class="msg">ข้อมูลในเครื่อง: ประวัติ, ตั้งค่า AFR, ตาราง AFR LOG, ไฟล์ XDF ล่าสุด</div>
+  <button class="r" id="abClr">ล้างข้อมูลในเครื่อง</button></div>
 </section>
 
 <!-- ================= GAUGE ================= -->
@@ -248,12 +308,11 @@ table.afr td.live{box-shadow:0 0 0 2px #fff inset}
  <div class="bd"><canvas id="c3" height="360" style="touch-action:none;background:#05080d"></canvas><div class="msg">ลากเพื่อหมุน</div></div></div></div>
 
 <nav>
- <a href="#" data-t="live" class="on"><i>📈</i>ดาต้าสด</a>
- <a href="#" data-t="rec"><i>⏺</i>อัดไฟล์</a>
- <a href="#" data-t="afr"><i>🔥</i>AFR</a>
- <a href="#" data-t="tune"><i>🎛</i>จูน</a>
- <a href="#" data-t="files"><i>💾</i>สำรอง/ไฟล์</a>
- <a href="#" data-t="g"><i>⚙️</i>เกจ</a>
+ <a href="#" data-t="home" class="on"><i>🏠</i>หน้าหลัก</a>
+ <a href="#" data-t="files"><i>📁</i>ไฟล์</a>
+ <a href="#" data-t="flash"><i>⚡</i>แฟลช</a>
+ <a href="#" data-t="live"><i>📊</i>วิเคราะห์</a>
+ <a href="#" data-t="more"><i>☰</i>เพิ่มเติม</a>
 </nav>
 
 <script>
@@ -280,14 +339,20 @@ function selCard(){P.forEach(function(p){$('c-'+p[0]).classList.toggle('sel',p[0
 selCard();
 function fmt(v,dec){return v==null||isNaN(v)?'--':Number(v).toFixed(dec)}
 // ---- tabs
-var tab='live';
-function showTab(t){tab=t;
- document.querySelectorAll('nav a').forEach(function(b){b.classList.toggle('on',b.dataset.t==t)});
+var tab='home';
+var GROUP={home:'home',files:'files',flash:'flash',live:'live',afr:'live',rec:'live',more:'more',tune:'more',hist:'more',g:'more',guide:'more',about:'more'};
+function showTab(t){tab=t;var g=GROUP[t]||t;
+ document.querySelectorAll('nav a').forEach(function(b){b.classList.toggle('on',b.dataset.t==g)});
  document.querySelectorAll('.tab').forEach(function(s){s.classList.toggle('on',s.id=='t-'+t)});
- $('main').classList.toggle('wide',t=='tune'||t=='afr');
- if(t=='rec')files('log');if(t=='files'){files('backup');files('ecu')}if(t=='g')info();
+ $('anaBar').style.display=g=='live'?'':'none';$('moreBar').style.display=g=='more'&&t!='more'?'':'none';
+ document.querySelectorAll('#anaBar button').forEach(function(b){b.classList.toggle('on',b.dataset.sub==t)});
+ $('main').classList.toggle('wide',t=='tune'||t=='afr');window.scrollTo(0,0);
+ if(t=='rec')files('log');if(t=='flash'){files('backup');flashView()}if(t=='files')files('ecu');if(t=='g')info();if(t=='home')homeView();if(t=='hist')histView();if(t=='about')$('abFw').textContent=last?last.fw:'-';
  if(t=='live')drawChart();if(t=='afr')afrDraw();if(t=='tune')tuneShow()}
+document.querySelectorAll('#anaBar button').forEach(function(b){b.onclick=function(){showTab(b.dataset.sub)}});
+document.querySelectorAll('[data-go]').forEach(function(b){b.onclick=function(){showTab(b.dataset.go);if(b.dataset.dtc)setTimeout(function(){$('dtcCard').scrollIntoView({behavior:'smooth'})},50)}});
 document.querySelectorAll('nav a').forEach(function(a){a.onclick=function(e){e.preventDefault();showTab(a.dataset.t)}});
+showTab('home');
 // ---- wideband (IO35) -> AFR
 var aCfg=Object.assign({src:'wb',a0:10,a5:20,div:1.5,r0:800,rs:300,rn:33,tn:25},ls('afrCfg')||{});
 function wbAfr(j){if(j.wb==null)return null;var v=j.wb/1000*aCfg.div;if(v<0.05)return null;return aCfg.a0+(aCfg.a5-aCfg.a0)*v/5}
@@ -310,7 +375,7 @@ function onLive(j){
   var h=H[k];h.push(v);if(h.length>HN)h.shift()});
   if(tab=='live')drawChart();raw(j.raw);
   if(rec){rec.push([Date.now()-recT0].concat(P.map(function(p){return j.d[p[0]]==null?'':j.d[p[0]]})));$('phS').textContent='กำลังบันทึก '+rec.length+' แถว · '+((Date.now()-recT0)/1000).toFixed(0)+' วินาที'}}
- afrLive(j);tuneLive(j);
+ afrLive(j);tuneLive(j);if(tab=='live'&&anaMode&&!paused&&j.valid)drawAna();if(tab=='home')homeView();if(tab=='flash')flashView();
  $('lgS').innerHTML=!j.sd?'<span style="color:var(--warn)">ไม่พบการ์ด SD</span>':j.log?'<span style="color:var(--bad)">● กำลังบันทึก</span> '+esc(j.logName)+' · '+j.rows+' แถว':'การ์ดพร้อม '+j.sdMB+' MB'+(j.sdMsg?' · '+esc(j.sdMsg):'');
  $('lgB').textContent=j.log?'หยุดบันทึก':'เริ่มบันทึก';$('lgB').className=j.log?'r':'';
  $('bkP').style.width=j.bk.pct+'%';$('bkB').disabled=j.bk.on;
@@ -342,13 +407,14 @@ function raw(s){if(s==lastRaw)return;lastRaw=s;
 function dtc(past){$('dM').textContent='กำลังอ่าน...';$('dL').innerHTML='';
  fetch('/api/dtc?past='+(past?1:0)).then(function(r){return r.ok?r.json():r.text().then(function(t){throw t})}).then(function(j){
   $('dL').innerHTML=j.codes.map(function(c){return '<span>'+esc(c)+'</span>'}).join('');
+  hist('อ่านรหัสปัญหา'+(past?' (อดีต)':'')+': '+(j.n<0?'ไม่สำเร็จ':j.n+' รหัส '+j.codes.join(' ')));
   $('dM').textContent=j.n<0?'อ่านไม่ได้: '+j.msg:j.n==0?'ไม่มีรหัสเสีย'+(past?' (อดีต)':''):'พบ '+j.n+' รหัส'+(past?' (อดีต)':'')+(j.msg?' · '+j.msg:'')})
  .catch(function(e){$('dM').textContent=typeof e=='string'?e:'ส่งคำสั่งไม่สำเร็จ'})}
 $('dR').onclick=function(){dtc(0)};$('dP').onclick=function(){dtc(1)};
-$('dC').onclick=function(){if(!confirm('ล้างรหัสเสียในกล่อง ECU?'))return;post('/api/dtc/clear').then(function(t){$('dM').textContent=t;$('dL').innerHTML=''})};
+$('dC').onclick=function(){if(!confirm('ล้างรหัสเสียในกล่อง ECU?'))return;post('/api/dtc/clear').then(function(t){hist('ล้างรหัสปัญหา: '+t);$('dM').textContent=t;$('dL').innerHTML=''})};
 function post(u){return fetch(u,{method:'POST'}).then(function(r){return r.text()}).catch(function(){return 'ส่งคำสั่งไม่สำเร็จ'})}
 // ---- SD logging
-$('lgB').onclick=function(){var on=!(last&&last.log);post('/api/log?on='+(on?1:0)).then(function(t){$('lgS').textContent=t;setTimeout(function(){files('log')},800)})};
+$('lgB').onclick=function(){var on=!(last&&last.log);post('/api/log?on='+(on?1:0)).then(function(t){hist((on?'เริ่ม':'หยุด')+'บันทึก log: '+t);$('lgS').textContent=t;setTimeout(function(){files('log')},800)})};
 // ---- phone logging
 var rec=null,recT0=0,recData=null;
 $('phB').onclick=function(){if(rec){recData=rec;rec=null;this.textContent='เริ่มบันทึก';this.className='';$('phD').disabled=false;$('phS').textContent='หยุดแล้ว '+recData.length+' แถว';return}
@@ -365,24 +431,26 @@ function files(d){var el=$('fl-'+d);el.innerHTML='<div class="msg">กำลั�
   if(!j.sd){el.innerHTML='<div class="msg">ไม่พบการ์ด SD</div>';return}
   if(!j.files.length){el.innerHTML='<div class="msg">ยังไม่มีไฟล์ · ว่าง '+j.freeMB+' MB</div>';return}
   j.files.sort(function(a,b){return a.name<b.name?1:-1});
-  el.innerHTML=j.files.map(function(f){var p=encodeURIComponent(f.path);
-   return '<div class="f"><span>'+esc(f.name)+'<br><small>'+kb(f.size)+'</small></span>'+
+  if(d=='ecu'){ecuFiles=j.files;fModelOpts();var fm=$('fModel').value;if(fm)j.files=j.files.filter(function(f){return fileCode(f.name)==fm})}
+  el.innerHTML=j.files.map(function(f){var p=encodeURIComponent(f.path),c=d=='ecu'?fileCode(f.name):'';
+   return '<div class="f"><span'+(d=='ecu'?' data-det="'+esc(f.path)+'" style="cursor:pointer"':'')+'>'+esc(f.name)+'<br><small>'+kb(f.size)+(c?' · '+c+(MODELS[c]?' '+MODELS[c]:''):'')+(selFile&&selFile.path==f.path?' · <b style="color:var(--ok)">✓ เลือกอยู่</b>':'')+'</small></span>'+
    (d=='ecu'&&/\.bin$/i.test(f.name)?'<button disabled title="ล็อกอยู่">🔒 เขียน ECU</button>':'')+
    '<a class="btn g" href="/api/dl?p='+p+'" download="'+esc(f.name)+'">⬇</a><button class="r" data-p="'+esc(f.path)+'">🗑</button></div>'}).join('')+'<div class="msg">ว่าง '+j.freeMB+' MB</div>';
-  el.querySelectorAll('button.r').forEach(function(b){b.onclick=function(){if(!confirm('ลบ '+b.dataset.p+' ?'))return;
+  el.querySelectorAll('[data-det]').forEach(function(sp){sp.onclick=function(){fileDetail(j.files.find(function(f){return f.path==sp.dataset.det}))}});
+  el.querySelectorAll('button.r').forEach(function(b){b.onclick=function(){if(!confirm('ลบ '+b.dataset.p+' ?'))return;hist('ลบไฟล์ '+b.dataset.p);
    post('/api/del?p='+encodeURIComponent(b.dataset.p)).then(function(){files(d)})}})})
  .catch(function(){el.innerHTML='<div class="msg">โหลดรายการไม่สำเร็จ</div>'})}
 // ---- backup
-$('bkB').onclick=function(){if(!confirm('เริ่มอ่านตารางจาก ECU? (อ่านอย่างเดียว)'))return;post('/api/backup').then(function(t){$('bkM').textContent=t})};
+$('bkB').onclick=function(){if(!confirm('เริ่มอ่านตารางจาก ECU? (อ่านอย่างเดียว)'))return;post('/api/backup').then(function(t){hist('สำรองตาราง ECU: '+t);$('bkM').textContent=t})};
 // ---- uploads with progress
 function upload(url,field,file,bar,msg,done){var fd=new FormData();fd.append(field,file,file.name);var x=new XMLHttpRequest();
  x.upload.onprogress=function(e){if(e.lengthComputable&&bar)$(bar).style.width=(e.loaded/e.total*100)+'%'};
  x.onload=function(){$(msg).textContent=x.responseText;if(done)done(x.status==200)};x.onerror=function(){$(msg).textContent='ส่งไม่สำเร็จ'};
  $(msg).textContent='กำลังส่ง...';if(bar)$(bar).style.width='0';x.open('POST',url);x.send(fd)}
 $('upB').onclick=function(){var f=$('upF').files[0];if(!f){$('upM').textContent='เลือกไฟล์ก่อน';return}
- upload('/api/upload','f',f,'upP','upM',function(){files('ecu')})};
+ upload('/api/upload','f',f,'upP','upM',function(ok){hist('อัปโหลด '+f.name+(ok?'':' (ไม่สำเร็จ)'));files('ecu')})};
 $('fwB').onclick=function(){var f=$('fwF').files[0];if(!f){$('fwM').textContent='เลือกไฟล์ก่อน';return}
- if(!/ota\.bin$/i.test(f.name)&&!confirm('ชื่อไฟล์ไม่ได้ลงท้าย -ota.bin ส่งต่อไหม?'))return;upload('/update','fw',f,'fwP','fwM')};
+ if(!/ota\.bin$/i.test(f.name)&&!confirm('ชื่อไฟล์ไม่ได้ลงท้าย -ota.bin ส่งต่อไหม?'))return;upload('/update','fw',f,'fwP','fwM',function(ok){hist('อัปเดตเฟิร์มแวร์เกจ '+f.name+(ok?'':' (ไม่สำเร็จ)'))})};
 // ---- gauge info
 function info(){var j=last||{};var up=j.up||0;
  $('info').innerHTML='<b>เฟิร์มแวร์</b><span>'+esc(j.fw||'-')+'</span><b>รุ่นรถ</b><span>'+esc(j.model||'ยังไม่เลือก')+'</span><b>รหัสกล่อง</b><span>'+esc(j.id||'ยังไม่ได้อ่าน')+'</span>'+
@@ -674,7 +742,7 @@ $('tSaveB').onclick=function(){var n=T.binName.replace(/\.bin$/i,'').replace(/_m
  var name=prompt('ชื่อไฟล์ (เซฟลงการ์ด /ecu และโหลดลงมือถือ)',n);if(!name)return;name=name.replace(/[^A-Za-z0-9._-]/g,'_');if(!/\.bin$/i.test(name))name+='.bin';
  var blob=new Blob([T.bin],{type:'application/octet-stream'});save(blob,name);
  var fd=new FormData();fd.append('f',blob,name);$('tMsg').textContent='กำลังเซฟลงการ์ด...';
- fetch('/api/upload',{method:'POST',body:fd}).then(function(r){return r.text()}).then(function(t){$('tMsg').textContent=t+' · ยังไม่ได้แก้ checksum'}).catch(function(){$('tMsg').textContent='เซฟลงการ์ดไม่สำเร็จ (ไฟล์โหลดลงมือถือแล้ว)'})};
+ fetch('/api/upload',{method:'POST',body:fd}).then(function(r){return r.text()}).then(function(t){hist('เซฟไฟล์จูน '+name);$('tMsg').textContent=t+' · ยังไม่ได้แก้ checksum'}).catch(function(){$('tMsg').textContent='เซฟลงการ์ดไม่สำเร็จ (ไฟล์โหลดลงมือถือแล้ว)'})};
 // ---- 3D view
 var v3={a:-0.7,b:0.9};
 $('t3dB').onclick=function(){$('m3T').textContent=T.cur.title;$('m3').classList.add('on');draw3()};
@@ -692,5 +760,59 @@ function draw3(){var o=T.cur,c=$('c3'),dp=devicePixelRatio,w=c.clientWidth*dp,h=
  q.sort(function(a,b){return a.z-b.z});x.lineWidth=dp*0.6;x.strokeStyle='rgba(0,0,0,.5)';
  q.forEach(function(t){x.beginPath();x.moveTo(t.p[0][0],t.p[0][1]);for(var i=1;i<4;i++)x.lineTo(t.p[i][0],t.p[i][1]);x.closePath();x.fillStyle=heat((t.v-lo)/sp);x.fill();x.stroke()});
  if(R<2||C<2){x.fillStyle='#889eb6';x.font=14*dp+'px sans-serif';x.fillText('ตาราง 1 มิติ ใช้มุมมองตารางแทน',10,30*dp)}}
+// ================================================================ home / files / flash / history
+var MODELS={KWW:'Wave 110i 2009-10',K03:'Wave 110i 2011-13',K58:'Wave 110i 2014-20',K1M:'Wave 110i 2021+',KPH:'Wave 125i 2005-10',KYZ:'Wave 125i 2012-17',K73:'Wave 125i 2018-22',K2P:'Wave 125i 2023+',
+ KZV:'Dream Super Cub',K76:'Super Cub LED',KVB:'Click 110i',KZR:'Click 125i 2012-14',K60:'Click 125i LED',K59:'Click 125i/150i 2018-21',K2S:'Click 160',KYT:'Scoopy i 2009-11',K16:'Scoopy i 2012-16',
+ K93:'Scoopy i 2017-20',K2F:'Scoopy 2021+',K20:'Zoomer-X',KWN:'PCX 125',KZY:'PCX 150',K35:'PCX 150 LED',K36:'PCX 150 LED',K97:'PCX 150 2018-20',K1Z:'PCX 160',K0W:'ADV 150/160',K04:'Forza 300',K0B:'Forza 300',
+ K1B:'Forza 350',K2L:'ADV 350',K3M:'Giorno+',K12:'Lead 125',K26:'MSX/Grom',K0F:'Monkey 125',K2E:'CT125',KPP:'CBR150R 2011-18',K94:'CBR150R/CB150R',K45:'CBR150R',KYJ:'CBR250R',K33:'CBR300R',KZZ:'CRF250L',K1T:'CRF300L'};
+function fileCode(n){var m=n.toUpperCase().match(/(?:38770|30400)[-_ ]?([A-Z0-9]{3})/)||n.toUpperCase().match(/(?:^|[^A-Z0-9])(K[A-Z0-9]{2})(?:[^A-Z0-9]|$)/);return m?m[1]:''}
+var ecuFiles=[],selFile=ls('selFile'),detFile=null;
+function fModelOpts(){var cur=$('fModel').value,cs={};ecuFiles.forEach(function(f){var c=fileCode(f.name);if(c)cs[c]=1});
+ $('fModel').innerHTML='<option value="">ทุกรุ่น ('+ecuFiles.length+' ไฟล์)</option>'+Object.keys(cs).sort().map(function(c){return '<option value="'+c+'">'+c+(MODELS[c]?' · '+MODELS[c]:'')+'</option>'}).join('');$('fModel').value=cur}
+$('fModel').onchange=function(){files('ecu')};
+function fileDetail(f){if(!f)return;detFile=f;var c=fileCode(f.name),bin=/\.bin$/i.test(f.name);
+ $('fDetKv').innerHTML='<b>ชื่อไฟล์</b><span>'+esc(f.name)+'</span><b>ขนาด</b><span>'+kb(f.size)+' ('+f.size+' ไบต์)</span><b>ชนิด</b><span>'+(bin?'ไฟล์กล่อง (.bin)':/\.xdf$/i.test(f.name)?'นิยามตาราง (.xdf)':'อื่น ๆ')+'</span><b>รหัสกล่อง</b><span>'+(c||'อ่านจากชื่อไฟล์ไม่ได้')+'</span><b>รุ่นรถ</b><span>'+(MODELS[c]||'-')+'</span>';
+ $('fUse').disabled=!bin;$('fDet').style.display='';$('fDet').scrollIntoView({behavior:'smooth'})}
+$('fUse').onclick=function(){selFile=detFile;ls('selFile',selFile);hist('เลือกไฟล์ '+selFile.name);$('fUse').textContent='✓ เลือกแล้ว';setTimeout(function(){$('fUse').textContent='ใช้ไฟล์นี้'},1500);files('ecu')};
+$('fGoFlash').onclick=function(){if(detFile&&/\.bin$/i.test(detFile.name)){selFile=detFile;ls('selFile',selFile)}showTab('flash')};
+$('fGoTune').onclick=function(){if(!detFile)return;showTab('tune');var x=/\.xdf$/i.test(detFile.name),p=detFile.path;
+ if($('tLoad').style.display=='none')return;(x?fetchSd(p).then(function(b){setXdf(decodeXdf(b),p.split('/').pop())}):fetchSd(p).then(function(b){setBin(b,p.split('/').pop())})).catch(function(){})};
+function modelCode(){var m=last&&last.model&&last.model.match(/\(([A-Z0-9/]+)\)\s*$/);return m?m[1]:''}
+function flashView(){var j=last||{};$('flLink').textContent=LN[j.link]||'-';$('flId').textContent=j.id||'ยังไม่ได้อ่าน';
+ if(!selFile){$('flFile').textContent='ยังไม่ได้เลือก';$('flSize').textContent='-';$('flMatch').textContent='-';return}
+ $('flFile').textContent=selFile.name;$('flSize').textContent=kb(selFile.size)+' ('+selFile.size+' ไบต์)';
+ var fc=fileCode(selFile.name),mc=modelCode();
+ $('flMatch').innerHTML=!mc?'ยังไม่ได้เลือกรุ่นรถในเกจ':!fc?'อ่านรหัสจากชื่อไฟล์ไม่ได้':mc.split('/').indexOf(fc)>=0?'<span style="color:var(--ok)">✓ '+fc+' ตรงกับรุ่นรถ</span>':'<span style="color:var(--bad)">✗ ไฟล์ '+fc+' แต่รถเป็น '+mc+'</span>'}
+function connect(msgEl){$(msgEl).textContent='กำลังปลุก ECU...';post('/api/connect').then(function(t){$(msgEl).textContent=t;hist('เชื่อมต่อ ECU: '+t)})}
+$('hConn').onclick=function(){connect('hMsg')};$('flConn').onclick=function(){connect('flConnM')};
+function homeView(){var j=last||{};$('hDot').className='dot'+(j.link=='ok'?' ok':j.link=='demo'?' demo':'');
+ $('hLink').textContent=j.link=='ok'?'เชื่อมต่อแล้ว':j.link=='demo'?'โหมดสาธิต (ยังไม่ต่อรถ)':j.link=='waking'?'กำลังเชื่อมต่อ...':last?'พร้อมเชื่อมต่อ':'ยังไม่เชื่อมต่อกับเกจ';
+ $('hId').textContent=j.id||'ยังไม่ได้อ่าน';$('hModel').textContent=j.model||'ยังไม่เลือก (ตั้งค่า → ECU บนจอเกจ)';$('hSd').textContent=j.sd?j.sdMB+' MB':'ไม่พบ';
+ $('hFile').textContent=selFile?selFile.name:'ยังไม่ได้เลือก';
+ var h=(ls('hist')||[]).slice(0,5);$('hJobs').innerHTML=h.length?h.map(histRow).join(''):'<div class="msg">ยังไม่มี</div>'}
+function hist(m){var h=ls('hist')||[];h.unshift({t:Date.now(),m:m});ls('hist',h.slice(0,200))}
+function histRow(e){var d=new Date(e.t),z=function(n){return('0'+n).slice(-2)};return '<div class="f"><span>'+esc(e.m)+'<br><small>'+z(d.getDate())+'/'+z(d.getMonth()+1)+' '+z(d.getHours())+':'+z(d.getMinutes())+'</small></span></div>'}
+function histView(){var h=ls('hist')||[];$('hiL').innerHTML=h.length?h.map(histRow).join(''):'<div class="msg">ยังไม่มีประวัติ</div>'}
+$('hiClr').onclick=function(){if(confirm('ล้างประวัติทั้งหมด?')){ls('hist',[]);histView()}};
+$('abClr').onclick=function(){if(!confirm('ล้างข้อมูลในเครื่องทั้งหมด (ประวัติ, AFR LOG, ตั้งค่า, XDF ล่าสุด)?'))return;try{localStorage.clear()}catch(e){}location.reload()};
+// ================================================================ analog gauges
+var anaMode=ls('anaMode')||false;
+function setAna(a){anaMode=a;ls('anaMode',a);$('vAna').classList.toggle('on',a);$('vDig').classList.toggle('on',!a);$('anaBox').style.display=a?'':'none';$('cards').style.display=a?'none':'';if(a)drawAna()}
+$('vAna').onclick=function(){setAna(true)};$('vDig').onclick=function(){setAna(false)};
+function dial(x,cx,cy,r,v,lo,hi,red,label,unit,dec,dp){var a0=Math.PI*0.75,a1=Math.PI*2.25,t=Math.max(0,Math.min(1,(v-lo)/(hi-lo)));
+ x.lineWidth=r*0.12;x.lineCap='round';x.strokeStyle='#22314d';x.beginPath();x.arc(cx,cy,r,a0,a1);x.stroke();
+ if(red!=null){x.strokeStyle='#e8484e';x.beginPath();x.arc(cx,cy,r,a0+(a1-a0)*(red-lo)/(hi-lo),a1);x.stroke()}
+ x.strokeStyle='#3cc8c0';x.beginPath();x.arc(cx,cy,r,a0,a0+(a1-a0)*(isNaN(t)?0:t));x.stroke();
+ x.fillStyle='#889eb6';x.font=r*0.13+'px sans-serif';x.textAlign='center';
+ for(var i=0;i<=5;i++){var aa=a0+(a1-a0)*i/5,vv=lo+(hi-lo)*i/5;x.fillText(hi>=1000?Math.round(vv/1000):Math.round(vv),cx+Math.cos(aa)*r*0.72,cy+Math.sin(aa)*r*0.72+r*0.05)}
+ var an=a0+(a1-a0)*(isNaN(t)?0:t);x.strokeStyle='#f0b43c';x.lineWidth=r*0.04;x.beginPath();x.moveTo(cx,cy);x.lineTo(cx+Math.cos(an)*r*0.85,cy+Math.sin(an)*r*0.85);x.stroke();
+ x.fillStyle='#e8eff6';x.beginPath();x.arc(cx,cy,r*0.07,0,7);x.fill();
+ x.font='bold '+r*0.3+'px sans-serif';x.fillText(v==null||isNaN(v)?'--':Number(v).toFixed(dec),cx,cy+r*0.5);
+ x.fillStyle='#889eb6';x.font=r*0.13+'px sans-serif';x.fillText(label+(unit?' '+unit:'')+(hi>=1000?' ×1000':''),cx,cy+r*0.72)}
+function drawAna(){var c=$('ag'),dp=devicePixelRatio,w=c.clientWidth*dp,h=300*dp;if(!w)return;c.width=w;c.height=h;var x=c.getContext('2d'),d=last&&last.valid?last.d:{};
+ var R=Math.min(w*0.3,h*0.38);dial(x,w*0.34,h*0.45,R,d.rpm,0,12000,9500,'รอบ','rpm',0,dp);
+ var r=Math.min(w*0.13,h*0.18);dial(x,w*0.8,h*0.24,r,d.spd,0,160,null,'ความเร็ว','km/h',0,dp);
+ dial(x,w*0.8,h*0.72,r,d.ect,0,130,105,'อุณหภูมิ','°C',0,dp)}
+setAna(anaMode);
 poll();
 </script></body></html>

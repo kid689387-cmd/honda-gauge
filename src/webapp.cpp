@@ -336,6 +336,14 @@ void webStart() {
   });
   server->on("/api/live", HTTP_GET, apiLive);
   server->on("/api/dtc", HTTP_GET, apiDtc);
+  server->on("/api/connect", HTTP_POST, []() {   // wake the ECU and read its ID (read-only)
+    if (app.bkActive) { sendText(409, "กำลังสำรองข้อมูล รอให้เสร็จก่อน"); return; }
+    actConnectEcu();
+    String m = app.ecuMsg;
+    if (app.ecmId[0]) { m += " · ECM ID "; m += app.ecmId; }
+    sendText(app.link == LINK_OK ? 200 : 400, m.c_str());
+    app.needFull = true;
+  });
   server->on("/api/dtc/clear", HTTP_POST, apiDtcClear);
   server->on("/api/log", HTTP_POST, apiLog);
   server->on("/api/files", HTTP_GET, apiFiles);
