@@ -346,6 +346,10 @@ void webStart() {
   server->on("/update", HTTP_POST, apiUpdateDone, apiUpdateChunk);
   server->on("/logo", HTTP_POST, apiLogoDone, apiLogoChunk);
   server->on("/logo/delete", HTTP_POST, apiLogoDelete);
+  server->on("/api/calib", HTTP_POST, []() {   // open touch calibration on the gauge
+    app.calStep = 0; app.screen = SCR_CALIB; app.needFull = true;
+    sendText(200, "เปิดหน้าคาลิเบรตบนเกจแล้ว แตะกากบาท 3 จุดให้แม่น");
+  });
   server->onNotFound([]() { server->sendHeader("Location", "/"); server->send(302); });
   server->begin();
   app.webOn = true;

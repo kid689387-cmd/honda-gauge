@@ -587,6 +587,7 @@ void setup() {
   actApplyBrightness();
   touchBegin();
   pinMode(WB_PIN, INPUT);
+  pinMode(0, INPUT_PULLUP);          // BOOT button: hold 1.5 s = WiFi app + touch calibration
   kline.begin(app.set.invTx);
   actSdInit();                       // mount the card (VSPI) if present
   bool liteLogo = false;
@@ -604,9 +605,25 @@ void setup() {
   app.needFull = true;
 }
 
+// BOOT button (GPIO0) held 1.5 s: rescue without touch. Turns the phone app
+// WiFi on and opens touch calibration (tap the 3 crosshairs).
+static void checkBootButton() {
+  static uint32_t downMs = 0;
+  static bool done = false;
+  if (digitalRead(0) == LOW) {
+    if (!downMs) downMs = millis();
+    if (!done && millis() - downMs > 1500) {
+      done = true;
+      app.set.phoneApp = true; actSaveSettings(); webStart();
+      app.calStep = 0; app.screen = SCR_CALIB; app.needFull = true;
+    }
+  } else { downMs = 0; done = false; }
+}
+
 void loop() {
   int x, y;
   webLoop();                           // phone web app (no-op when WiFi is off)
+  checkBootButton();
   if (app.screen == SCR_OTA) {
     if (app.needFull) { app.needFull = false; uiDrawFull(); }
     webLoop();

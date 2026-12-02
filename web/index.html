@@ -225,6 +225,8 @@ table.afr td.live{box-shadow:0 0 0 2px #fff inset}
   <input type="color" id="bg" value="#0b1119"> สีพื้นหลัง
   <canvas id="cv" width="320" height="240" style="max-width:320px;margin:8px 0;border:1px solid var(--ln)"></canvas>
   <button id="lgU">บันทึกโลโก้</button><button class="r" id="lgD">ลบโลโก้</button><div class="msg" id="lgM"></div></div>
+ <div class="card"><h3>จอสัมผัส</h3><div class="msg">ถ้าแตะแล้วตำแหน่งเพี้ยนหรือไม่ตอบสนอง กดปุ่มนี้แล้วแตะกากบาท 3 จุดบนจอเกจ</div>
+  <button class="g" id="calB">คาลิเบรตทัชใหม่</button><div class="msg" id="calM"></div></div>
  <div class="card"><h3>อัปเดตเฟิร์มแวร์เกจ</h3>
   <div class="msg">ใช้ไฟล์ที่ลงท้ายด้วย -ota.bin ของจอรุ่นเดียวกับที่ใช้อยู่</div>
   <input type="file" id="fwF" accept=".bin"><div class="prog"><i id="fwP"></i></div>
@@ -396,6 +398,7 @@ $('lgU').onclick=function(){if(!im){$('lgM').textContent='เลือกรู�
  for(var i=0,j=0;i<d.length;i+=4,j+=2){var v=((d[i]&248)<<8)|((d[i+1]&252)<<3)|(d[i+2]>>3);b[j]=v&255;b[j+1]=v>>8}
  var fd=new FormData();fd.append('logo',new Blob([b]),'logo.raw');$('lgM').textContent='กำลังส่ง...';
  fetch('/logo',{method:'POST',body:fd}).then(function(r){return r.text()}).then(function(t){$('lgM').textContent=t}).catch(function(){$('lgM').textContent='ส่งไม่สำเร็จ'})};
+$('calB').onclick=function(){post('/api/calib').then(function(t){$('calM').textContent=t})};
 $('lgD').onclick=function(){if(confirm('ลบโลโก้?'))post('/logo/delete').then(function(t){$('lgM').textContent=t})};
 
 // ================================================================ heat colours
