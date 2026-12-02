@@ -457,8 +457,26 @@ function mkEq(eq){eq=(eq||'X').replace(/\s+/g,'');if(!eq||eq=='X')return null;
  if(!/^[0-9X.+\-*/()eE,]*$/.test(eq.replace(/ABS|SQRT|POW/g,'')))return {bad:eq};
  var src=eq.replace(/ABS\(/g,'Math.abs(').replace(/SQRT\(/g,'Math.sqrt(').replace(/POW\(/g,'Math.pow(');
  try{var f=new Function('X','return '+src);f(1);return f}catch(e){return {bad:eq}}}
-function parseXdf(text){var d=new DOMParser().parseFromString(text,'text/xml');
- if(d.querySelector('parsererror'))throw 'อ่านไฟล์ XDF ไม่ได้ (XML เสีย)';
+// XDF files from the internet are often not clean XML: Thai text saved as
+// windows-874, bare "&" or "<" inside titles, control characters. Decode by the
+// declared encoding and repair what we can before giving up.
+function decodeXdf(buf){var b=new Uint8Array(buf),enc='utf-8';
+ if(b[0]==0xFF&&b[1]==0xFE)enc='utf-16le';else if(b[0]==0xFE&&b[1]==0xFF)enc='utf-16be';
+ else{var head=new TextDecoder('latin1').decode(b.slice(0,200)),m=head.match(/encoding=["']([^"']+)/i);if(m)enc=m[1].toLowerCase()}
+ if(/tis|874|thai/.test(enc))enc='windows-874';
+ // TunerPro saves "ISO-8859-1" but Thai Windows writes Thai bytes (0xA1-0xFB) in windows-874
+ if(/8859-1|latin|1252/.test(enc)){for(var i=0;i<b.length;i++)if(b[i]>=0xA1&&b[i]<=0xFB){enc='windows-874';break}}
+ var t;try{t=new TextDecoder(enc,{fatal:enc=='utf-8'}).decode(b)}catch(e){t=new TextDecoder('windows-874').decode(b)}
+ return t}
+function cleanXml(t){t=t.replace(/^\uFEFF/,'').replace(/^[^<]+/,'').replace(/<\?xml[^>]*\?>/,'');
+ t=t.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,' ');
+ t=t.replace(/&(?!(amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g,'&amp;');
+ t=t.replace(/<(title|description|units|deftitle|author|label)>([\s\S]*?)<\/\1>/gi,function(m,tag,body){return '<'+tag+'>'+body.replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</'+tag+'>'});
+ t=t.replace(/(\w+)="([^"]*)"/g,function(m,k,v){return k+'="'+v.replace(/</g,'&lt;')+'"'});
+ return t}
+function parseXdf(text){var P=new DOMParser(),d=P.parseFromString(text,'text/xml');
+ if(d.querySelector('parsererror')){d=P.parseFromString(cleanXml(text),'text/xml');
+  var pe=d.querySelector('parsererror');if(pe)throw 'อ่านไฟล์ XDF ไม่ได้: '+pe.textContent.replace(/\s+/g,' ').slice(0,160)}
  var root=d.querySelector('XDFFORMAT');if(!root)throw 'ไม่ใช่ไฟล์ XDF ของ TunerPro';
  var hd=root.querySelector('XDFHEADER'),df=hd&&hd.querySelector('DEFAULTS'),bo=hd&&hd.querySelector('BASEOFFSET');
  var X={title:hd?txt(hd,'deftitle'):'',author:hd?txt(hd,'author'):'',desc:hd?txt(hd,'description'):'',cats:{},objs:[],byId:{},
@@ -521,9 +539,9 @@ function setXdf(text,name){try{T.xdf=parseXdf(text);T.xdfName=name;
 function tuneReady(){$('tGo').disabled=!(T.bin&&T.xdf)}
 function fetchSd(p,asText){return fetch('/api/dl?p='+encodeURIComponent(p)).then(function(r){if(!r.ok)throw 'โหลดไม่ได้';return asText?r.text():r.arrayBuffer()})}
 $('tBinSdB').onclick=function(){var p=$('tBinSd').value;if(!p)return;$('tBinM').textContent='กำลังโหลด...';fetchSd(p).then(function(b){setBin(b,p.split('/').pop())}).catch(function(e){$('tBinM').textContent='✗ '+e})};
-$('tXdfSdB').onclick=function(){var p=$('tXdfSd').value;if(!p)return;$('tXdfM').textContent='กำลังโหลด...';fetchSd(p,1).then(function(t){setXdf(t,p.split('/').pop())}).catch(function(e){$('tXdfM').textContent='✗ '+e})};
+$('tXdfSdB').onclick=function(){var p=$('tXdfSd').value;if(!p)return;$('tXdfM').textContent='กำลังโหลด...';fetchSd(p).then(function(b){setXdf(decodeXdf(b),p.split('/').pop())}).catch(function(e){$('tXdfM').textContent='✗ '+e})};
 $('tBinF').onchange=function(){var f=this.files[0];if(f)f.arrayBuffer().then(function(b){setBin(b,f.name)})};
-$('tXdfF').onchange=function(){var f=this.files[0];if(f)f.text().then(function(t){setXdf(t,f.name)})};
+$('tXdfF').onchange=function(){var f=this.files[0];if(f)f.arrayBuffer().then(function(b){setXdf(decodeXdf(b),f.name)})};
 (function(){try{var t=localStorage.getItem('xdfText');if(t)setXdf(t,localStorage.getItem('xdfName')+' (จำไว้ล่าสุด)')}catch(e){}})();
 $('tGo').onclick=function(){$('tLoad').style.display='none';$('tEd').style.display='';var i=T.xdf.objs.findIndex(function(o){return o.k=='table'&&o.rows>1&&o.cols>1});openObj(i<0?0:i)};
 $('tClose').onclick=function(){if(changed()&&!confirm('มีค่าที่แก้แล้วยังไม่ได้เซฟ ออกไหม?'))return;$('tEd').style.display='none';$('tLoad').style.display='';fileList()};
