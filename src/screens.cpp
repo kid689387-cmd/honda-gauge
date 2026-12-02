@@ -625,7 +625,7 @@ static void drawSdFw() {
 static void drawCalib() {
   tft.fillScreen(C_BG);
   text("คาลิเบรตทัช", 160, 44, MC_DATUM, C_ACCENT, C_BG, F_THB);
-  text("แตะที่กากบาทให้แม่น", 160, 74, MC_DATUM, C_TEXT, C_BG, F_TH);
+  text("แตะกากบาทเบาๆ แล้วยกนิ้ว", 160, 74, MC_DATUM, C_TEXT, C_BG, F_TH);
   char b[32]; snprintf(b, sizeof(b), "จุด %d / 3", app.calStep + 1);
   text(b, 160, 100, MC_DATUM, C_DIM, C_BG, F_TH);
   const int cx[3] = {16, 303, 16}, cy[3] = {16, 16, 223};

@@ -540,20 +540,34 @@ static void computeCal() {
   if (app.calVy1 == app.calVy0) app.calVy1 += 1;
 }
 
+// A calibration is only usable if both axes span a good part of the raw range.
+// A bad one (e.g. two corners recorded from one long press) maps every tap to
+// the screen edge and makes touch look dead.
+static bool calValid() {
+  return abs(app.calHx1 - app.calHx0) > 800 && abs(app.calVy1 - app.calVy0) > 800;
+}
+
 static void handleCalib() {
-  static uint32_t lastTap = 0;
+  static uint32_t releasedMs = 0;
+  static bool needRelease = true;              // finger must lift between corners
   int ra, rb;
+  if (!touchGetRaw(ra, rb)) {
+    if (needRelease) { needRelease = false; releasedMs = millis(); }
+    return;
+  }
+  if (needRelease || millis() - releasedMs < 250) return;
+  delay(60);                                   // let the reading settle, then sample again
   if (!touchGetRaw(ra, rb)) return;
-  if (millis() - lastTap < 600) return;       // debounce between corners
-  lastTap = millis();
+  needRelease = true;
   app.calA[app.calStep] = ra;
   app.calB[app.calStep] = rb;
   app.calStep++;
   if (app.calStep >= 3) {
     computeCal();
+    app.calStep = 0;
+    if (!calValid()) { app.needFull = true; return; }   // bad taps: start again
     app.calDone = true;
     actSaveCal();
-    app.calStep = 0;
     app.screen = SCR_SET; app.setTab = 0;
   }
   app.needFull = true;                         // draw next crosshair, or the settings page
@@ -601,6 +615,7 @@ void setup() {
   else { splash(); delay(1500); }
   app.link = app.set.demo ? LINK_DEMO : LINK_NONE;
   if (app.set.phoneApp) webStart();  // phone app: WiFi up from power-on
+  if (app.calDone && !calValid()) app.calDone = false;              // saved calibration is broken
   if (!app.calDone) { app.screen = SCR_CALIB; app.calStep = 0; }   // first run: calibrate touch
   app.needFull = true;
 }
