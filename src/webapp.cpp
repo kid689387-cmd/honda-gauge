@@ -100,7 +100,7 @@ static void apiLive() {
   char h[4];
   for (int i = 0; i < app.liveRawLen; i++) { snprintf(h, sizeof(h), "%02X", app.liveRaw[i]); o += h; }
   o += "\",\"id\":"; jstr(o, app.ecmId);
-  o += ",\"fw\":"; jstr(o, FW_VERSION);
+  o += ",\"fw\":"; jstr(o, FW_VERSION " " PANEL_NAME);
   o += ",\"model\":";
   if (app.set.model < BIKE_COUNT) {
     char m[96];
@@ -267,7 +267,14 @@ static void apiBackup() {
 }
 
 // ---------------------------------------------------------------- gauge firmware + logo
+// The file must carry this build's PANEL_TAG, otherwise an ILI9341 board could
+// be flashed with the ST7789 build (white screen / wrong colours).
+static const char panelTag[] = PANEL_TAG;
+static size_t tagPos = 0;
+static bool tagFound = false, updRejected = false;
+
 static void apiUpdateDone() {
+  if (updRejected) { sendText(400, "ปฏิเสธไฟล์: เป็นไฟล์ของจอคนละรุ่น ใช้ -" PANEL_NAME " ที่ลงท้าย -ota.bin"); return; }
   bool ok = !Update.hasError();
   sendText(ok ? 200 : 500, ok ? "สำเร็จ เกจกำลังรีสตาร์ต..." : "ไม่สำเร็จ ใช้ไฟล์ -ota.bin");
   if (ok) { delay(600); ESP.restart(); }
@@ -275,10 +282,21 @@ static void apiUpdateDone() {
 
 static void apiUpdateChunk() {
   HTTPUpload &up = server->upload();
-  if (up.status == UPLOAD_FILE_START) Update.begin(UPDATE_SIZE_UNKNOWN);
-  else if (up.status == UPLOAD_FILE_WRITE) Update.write(up.buf, up.currentSize);
-  else if (up.status == UPLOAD_FILE_END) Update.end(true);
-  else if (up.status == UPLOAD_FILE_ABORTED) Update.abort();
+  if (up.status == UPLOAD_FILE_START) {
+    tagPos = 0; tagFound = false; updRejected = false;
+    Update.begin(UPDATE_SIZE_UNKNOWN);
+  } else if (up.status == UPLOAD_FILE_WRITE) {
+    const size_t L = sizeof(panelTag) - 1;
+    for (size_t i = 0; i < up.currentSize && !tagFound; i++) {
+      char c = (char)up.buf[i];
+      if (c == panelTag[tagPos]) { if (++tagPos == L) tagFound = true; }
+      else tagPos = (c == panelTag[0]) ? 1 : 0;
+    }
+    Update.write(up.buf, up.currentSize);
+  } else if (up.status == UPLOAD_FILE_END) {
+    if (tagFound) Update.end(true);
+    else { updRejected = true; Update.abort(); }
+  } else if (up.status == UPLOAD_FILE_ABORTED) Update.abort();
 }
 
 static fs::File logoUpload;

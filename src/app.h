@@ -3,7 +3,14 @@
 #include <stdint.h>
 
 #define BRAND_NAME "อู่ช่างวัตร ฟรีดอม"
-#define FW_VERSION "0.8.0"
+#define FW_VERSION "0.8.1"
+
+#ifndef PANEL_NAME
+#define PANEL_NAME "SIM"
+#endif
+// Marker kept in every build so a WiFi update can check the file is for the
+// same display (ILI9341 / ST7789). Older firmware looks for the panel name too.
+#define PANEL_TAG "HGPANEL=" PANEL_NAME ";"
 
 // uploaded boot logo: raw RGB565, 320x240, in LittleFS (or /logo.raw on SD)
 #define LOGO_FILE  "/logo.raw"

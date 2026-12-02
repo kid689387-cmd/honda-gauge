@@ -559,7 +559,7 @@ static void splash() {
     snprintf(m, sizeof(m), "%s  (%s)", bikeModels[app.set.model].name, bikeModels[app.set.model].code);
     text(m, 160, 200, MC_DATUM, C_TEAL, C_BG, F_TH);
   } else text("HONDA K-LINE SMART GAUGE", 160, 200, MC_DATUM, C_DIM, C_BG, F_S);
-  text("v" FW_VERSION, 160, 222, MC_DATUM, C_LINE, C_BG, F_S);
+  text("v" FW_VERSION "  " PANEL_NAME, 160, 222, MC_DATUM, C_LINE, C_BG, F_S);
 }
 
 void setup() {
