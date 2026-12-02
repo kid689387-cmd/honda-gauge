@@ -282,6 +282,9 @@ static void sdLogRow() {
 void actSdFlash(int idx) {
   if (!app.sdReady || idx < 0 || idx >= 8) return;
   char path[48]; snprintf(path, sizeof(path), "/%s", app.sdFiles[idx]);
+  if (strstr(app.sdFiles[idx], "full")) {   // merged USB image: would break the boot
+    strcpy(app.sdMsg, "ไฟล์ -full.bin ใช้กับ USB เท่านั้น ใช้ -ota.bin"); app.flashPct = -1; return;
+  }
   fs::File f = SD.open(path, FILE_READ);
   if (!f) { strcpy(app.sdMsg, "เปิดไฟล์ไม่ได้"); app.flashPct = -1; return; }
   size_t total = f.size();
@@ -316,7 +319,7 @@ void actSdFlash(int idx) {
     delay(1200); ESP.restart();
   } else {
     Update.abort();
-    strcpy(app.sdMsg, "เขียนไม่สำเร็จ ไฟล์อาจไม่ใช่ -full.bin");
+    strcpy(app.sdMsg, "เขียนไม่สำเร็จ ใช้ไฟล์ -ota.bin");
     text("ไม่สำเร็จ แตะเพื่อกลับ", 160, 196, MC_DATUM, C_BAD, C_BG, F_TH);
     app.needFull = true;
   }

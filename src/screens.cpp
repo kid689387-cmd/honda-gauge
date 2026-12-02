@@ -495,7 +495,7 @@ static void drawSet() {
     if (app.logging) {
       snprintf(s, sizeof(s), "%s  %lu แถว", app.logName, (unsigned long)app.logRows);
       text(s, 10, 166, TL_DATUM, C_TEAL, C_BG, F_TH);
-    } else text("วางไฟล์ -full.bin ในการ์ดเพื่ออัปเดต", 10, 166, TL_DATUM, C_DIM, C_BG, F_TH);
+    } else text("วางไฟล์ -ota.bin ในการ์ดเพื่ออัปเดต", 10, 166, TL_DATUM, C_DIM, C_BG, F_TH);
     if (app.sdMsg[0]) text(app.sdMsg, 10, 186, TL_DATUM, C_DIM, C_BG, F_TH);
   }
   backButton();
@@ -603,7 +603,7 @@ static void drawSdFw() {
   if (app.sdFileCount <= 0) {
     text(app.sdFileCount == -1 ? "ไม่พบไฟล์ .bin ในการ์ด" : "กด สแกน เพื่อค้นหาไฟล์",
          160, 100, MC_DATUM, C_DIM, C_BG, F_TH);
-    text("วางไฟล์ -full.bin ไว้ที่โฟลเดอร์หลัก", 160, 124, MC_DATUM, C_DIM, C_BG, F_TH);
+    text("วางไฟล์ -ota.bin ไว้ที่โฟลเดอร์หลัก", 160, 124, MC_DATUM, C_DIM, C_BG, F_TH);
   } else {
     for (int i = 0; i < app.sdFileCount && i < 4; i++) {
       int y = 32 + i * 38;

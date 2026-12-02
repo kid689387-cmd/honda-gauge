@@ -9,7 +9,7 @@
 |---|---|
 | `honda-gauge-ili9341-full.bin` | แฟลชครั้งแรกผ่าน USB ที่ address `0x0` (บอร์ดที่ทดสอบแล้ว HW-458) |
 | `honda-gauge-st7789-full.bin` | ใช้แทนตัวบน ถ้าจอขาวหรือสีเพี้ยน |
-| `...-ota.bin` | อัปเดตผ่าน WiFi จากเมนู SET → WIFI UPDATE |
+| `...-ota.bin` | อัปเดตผ่าน WiFi หรือจากการ์ด SD (ห้ามใช้ -full.bin กับการ์ด) |
 
 ## หน้าจอ (v0.3)
 
