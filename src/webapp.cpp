@@ -47,7 +47,7 @@ static void jnum(String &o, const char *key, float v, int dec) {
 // letters, digits, '.', '_' and '-'. Blocks "../" and anything outside.
 static bool safePath(const String &p) {
   bool logCsv = p.startsWith("/log") && p.endsWith(".csv") && p.indexOf('/', 1) < 0;
-  if (!(logCsv || p.startsWith("/backup/") || p.startsWith("/ecu/"))) return false;
+  if (!(logCsv || p.startsWith("/backup/") || p.startsWith("/ecu/") || p.startsWith("/rom/"))) return false;
   if (p.indexOf("..") >= 0 || p.length() > 60) return false;
   int slash = p.lastIndexOf('/');
   if (slash == (int)p.length() - 1) return false;
@@ -119,6 +119,12 @@ static void apiLive() {
   o += ",\"ok\":"; o += app.bkOk;
   o += ",\"file\":"; jstr(o, app.bkFile);
   o += ",\"msg\":"; jstr(o, app.bkMsg);
+  o += "},\"rom\":{\"on\":"; o += app.romActive ? "true" : "false";
+  o += ",\"pct\":"; o += app.romPct;
+  o += ",\"addr\":"; o += app.romAddr;
+  o += ",\"size\":"; o += app.romSize;
+  o += ",\"file\":"; jstr(o, app.romFile);
+  o += ",\"msg\":"; jstr(o, app.romMsg);
   o += "},\"logo\":"; o += app.hasLogo ? "true" : "false";
   o += ",\"wb\":"; o += app.wbMv;          // IO35 pin voltage in mV (wideband input)
   o += ",\"up\":"; o += millis() / 1000;
@@ -167,7 +173,7 @@ static void apiLog() {
 static void apiFiles() {
   if (!app.sdReady) { server->send(200, "application/json", "{\"sd\":false,\"files\":[]}"); return; }
   String d = server->arg("d");
-  const char *dir = d == "backup" ? "/backup" : d == "ecu" ? "/ecu" : "/";
+  const char *dir = d == "backup" ? "/backup" : d == "ecu" ? "/ecu" : d == "rom" ? "/rom" : "/";
   bool isRoot = strcmp(dir, "/") == 0;
   String o = "{\"sd\":true";
   uint64_t used = SD.usedBytes(), total = SD.totalBytes();
@@ -267,6 +273,21 @@ static void apiBackup() {
   app.needFull = true;
 }
 
+// ---------------------------------------------------------------- ROM dump (read-only)
+static void apiRomStart() {
+  if (server->hasArg("size")) {
+    long s = server->arg("size").toInt();
+    if (s >= 16 * 1024 && s <= 2 * 1024 * 1024) app.romSize = (uint32_t)s;
+  }
+  actRomStart();
+  sendText(app.romActive ? 200 : 400, app.romMsg);
+  app.needFull = true;
+}
+static void apiRomStop() {
+  if (app.romActive) { app.romActive = false; strcpy(app.romMsg, "ยกเลิกแล้ว (ไฟล์ที่ได้ไม่สมบูรณ์)"); }
+  sendText(200, "สั่งหยุดแล้ว");
+}
+
 // ---------------------------------------------------------------- gauge firmware + logo
 // The file must carry this build's PANEL_TAG, otherwise an ILI9341 board could
 // be flashed with the ST7789 build (white screen / wrong colours).
@@ -351,6 +372,8 @@ void webStart() {
   server->on("/api/del", HTTP_POST, apiDelete);
   server->on("/api/upload", HTTP_POST, apiUploadDone, apiUploadChunk);
   server->on("/api/backup", HTTP_POST, apiBackup);
+  server->on("/api/rom", HTTP_POST, apiRomStart);
+  server->on("/api/rom/stop", HTTP_POST, apiRomStop);
   server->on("/update", HTTP_POST, apiUpdateDone, apiUpdateChunk);
   server->on("/logo", HTTP_POST, apiLogoDone, apiLogoChunk);
   server->on("/logo/delete", HTTP_POST, apiLogoDelete);

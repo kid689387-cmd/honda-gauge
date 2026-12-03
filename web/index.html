@@ -239,6 +239,16 @@ table.afr td.live{box-shadow:0 0 0 2px #fff inset}
   <div class="prog"><i id="flP"></i></div>
   <div class="row"><button disabled>🔒 เริ่มแฟลช</button><button disabled>🔒 ดูดไฟล์รอม</button></div>
   <div class="msg" style="color:var(--tx)">ยังล็อกไว้: ต้องทดสอบโปรโตคอลเขียน/อ่านรอมกับกล่องจริงบนชุดทดสอบให้ผ่านก่อน การเขียนกล่อง ECU มีความเสี่ยง ถ้าไฟล์ไม่ตรงรุ่นหรือไฟดับกลางทาง กล่องอาจเสียถาวร</div></div>
+ <div class="card"><h3>ดูดไฟล์รอม (อ่านอย่างเดียว) — ทดลอง</h3>
+  <div class="msg" style="color:var(--tx)">อ่านหน่วยความจำโปรแกรมของกล่องออกมาเป็นไฟล์ .bin เก็บลง /rom <b>ไม่เขียนอะไรลงกล่อง</b> · บางรุ่นต้องปลดล็อกก่อนถึงจะอ่านได้ ถ้ากล่องไม่ตอบ จะมีข้อความบอก</div>
+  <div class="row" style="margin-top:6px">ขนาดรอม <select id="romSize">
+   <option value="65536">64 KB</option><option value="131072">128 KB</option>
+   <option value="262144" selected>256 KB</option><option value="524288">512 KB</option><option value="1048576">1 MB</option></select>
+   <small style="color:var(--dim)">เลือกตามรุ่นกล่อง ไม่แน่ใจเริ่ม 256 KB</small></div>
+  <div class="prog"><i id="romP"></i></div>
+  <div class="row"><button id="romB">เริ่มดูดรอม</button><button class="r" id="romStop" style="display:none">หยุด</button><a class="btn g" id="romDl" style="display:none">ดาวน์โหลดไฟล์ล่าสุด</a></div>
+  <div class="msg" id="romM"></div>
+  <div class="msg">ใช้เวลาประมาณ 256 KB ≈ 4–6 นาที ระหว่างนี้อย่าดับไฟหรือสตาร์ตรถ เก็บไฟล์ต้นฉบับไว้เสมอ</div></div>
  <div class="card"><h3>สำรองตารางจากกล่อง (อ่านอย่างเดียว)</h3>
   <div class="msg" style="color:var(--tx)">อ่านตาราง 0x00–0xFF ผ่าน K-Line เก็บลง /backup ใช้เวลา 1–2 นาที ไม่เขียนอะไรลงกล่อง (ยังไม่ใช่ไฟล์รอมเต็ม)</div>
   <div class="prog"><i id="bkP"></i></div>
@@ -361,10 +371,10 @@ function poll(){fetch('/api/live',{cache:'no-store'}).then(function(r){return r.
  last=j;cnt=0;var a=wbAfr(j);if(a!=null&&j.valid)j.d.afr=a;onLive(j)}).catch(function(){cnt++;if(cnt>2){$('dot').className='dot';$('st').textContent='ขาดการเชื่อมต่อ'}})
  .finally(function(){setTimeout(poll,document.hidden?1500:250)})}
 var LN={ok:'ต่อ ECU แล้ว',demo:'โหมดสาธิต',waking:'กำลังปลุก ECU',none:'ไม่พบ ECU'};
-var wasBk=false;
+var wasBk=false,wasRom=false;
 function onLive(j){
  $('dot').className='dot'+(j.link=='ok'?' ok':j.link=='demo'?' demo':'');
- $('st').innerHTML=(LN[j.link]||j.link)+(j.valid?' · '+j.hz+' Hz':'')+(j.log?' · <span style="color:var(--bad)">● REC</span>':'')+(j.bk.on?' · สำรอง '+j.bk.pct+'%':'');
+ $('st').innerHTML=(LN[j.link]||j.link)+(j.valid?' · '+j.hz+' Hz':'')+(j.log?' · <span style="color:var(--bad)">● REC</span>':'')+(j.bk.on?' · สำรอง '+j.bk.pct+'%':'')+(j.rom&&j.rom.on?' · ดูดรอม '+j.rom.pct+'%':'');
  if(!paused&&j.valid){P.forEach(function(p){var k=p[0],v=j.d[k],c=$('c-'+k);
   if(v==null){c.classList.add('na');c.querySelector('.x').innerHTML='--<small>'+p[2]+'</small>';c.querySelector('.mm').textContent=k=='afr'?'ยังไม่ได้ต่อไวด์แบนด์':'รุ่นนี้ยังไม่รองรับ';return}
   c.classList.remove('na');
@@ -382,6 +392,10 @@ function onLive(j){
  $('bkM').textContent=j.bk.on?'กำลังอ่านตาราง... '+j.bk.pct+'% (ได้ '+j.bk.ok+' ตาราง)':j.bk.msg;
  if(!j.bk.on&&j.bk.file&&j.bk.pct>0){$('bkDl').style.display='';$('bkDl').href='/api/dl?p='+encodeURIComponent(j.bk.file)}
  if(wasBk&&!j.bk.on)files('backup');wasBk=j.bk.on;
+ if(j.rom){var r=j.rom;$('romP').style.width=r.pct+'%';$('romB').disabled=r.on;$('romStop').style.display=r.on?'':'none';
+  $('romM').textContent=r.on?'กำลังดูดรอม... '+r.pct+'% ('+Math.round(r.addr/1024)+' / '+Math.round(r.size/1024)+' KB)':r.msg;
+  if(!r.on&&r.file&&r.pct>0){$('romDl').style.display='';$('romDl').href='/api/dl?p='+encodeURIComponent(r.file)}
+  if(wasRom&&!r.on){files('rom');hist('ดูดไฟล์รอม: '+r.msg)}wasRom=r.on}
 }
 // ---- chart
 function drawChart(){var c=$('ch'),dp=devicePixelRatio,w=c.clientWidth*dp,h=170*dp;if(!w)return;c.width=w;c.height=h;
@@ -442,6 +456,9 @@ function files(d){var el=$('fl-'+d);el.innerHTML='<div class="msg">กำลั�
  .catch(function(){el.innerHTML='<div class="msg">โหลดรายการไม่สำเร็จ</div>'})}
 // ---- backup
 $('bkB').onclick=function(){if(!confirm('เริ่มอ่านตารางจาก ECU? (อ่านอย่างเดียว)'))return;post('/api/backup').then(function(t){hist('สำรองตาราง ECU: '+t);$('bkM').textContent=t})};
+$('romB').onclick=function(){if(!confirm('เริ่มดูดไฟล์รอมจากกล่อง? (อ่านอย่างเดียว ไม่เขียนลงกล่อง)\nอย่าดับไฟระหว่างทำ'))return;$('romDl').style.display='none';
+ post('/api/rom?size='+$('romSize').value).then(function(t){$('romM').textContent=t})};
+$('romStop').onclick=function(){post('/api/rom/stop').then(function(t){$('romM').textContent=t})};
 // ---- uploads with progress
 function upload(url,field,file,bar,msg,done){var fd=new FormData();fd.append(field,file,file.name);var x=new XMLHttpRequest();
  x.upload.onprogress=function(e){if(e.lengthComputable&&bar)$(bar).style.width=(e.loaded/e.total*100)+'%'};

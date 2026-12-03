@@ -171,6 +171,60 @@ bool HondaKLine::readEcmId(char *out, size_t n) {
   return true;
 }
 
+// Generic message used by the ROM dump. Builds [type][len][data][cksum], sends it,
+// reads the reply frame and checks the reply type echoes the request.
+bool HondaKLine::xfer(const uint8_t *mtype, uint8_t ml, const uint8_t *data, uint8_t dl,
+                      uint8_t *resp, uint8_t &rlen, uint8_t &dataOff, uint32_t timeoutMs) {
+  uint8_t f[48], n = 0;
+  if (ml + dl + 2 > (int)sizeof(f)) return false;
+  for (uint8_t i = 0; i < ml; i++) f[n++] = mtype[i];
+  f[n++] = ml + dl + 2;
+  for (uint8_t i = 0; i < dl; i++) f[n++] = data[i];
+  f[n] = checksum(f, n); n++;
+  rlen = 0; dataOff = ml + 1;
+  if (!sendFrame(f, n)) return false;
+
+  uint32_t t0 = millis();
+  uint8_t got = 0, want = ml + 1;
+  while (millis() - t0 < timeoutMs) {
+    if (!Serial2.available()) { delay(1); continue; }
+    resp[got++] = Serial2.read();
+    if (got == ml + 1) {
+      want = resp[ml];
+      if (want < ml + 2 || want > 90) { err = "ยาวผิดปกติ"; rlen = got; return false; }
+    }
+    if (got > ml && got >= want) {
+      rlen = got;
+      memcpy(lastFrame, resp, got); lastFrameLen = got;
+      if (checksum(resp, got - 1) != resp[got - 1]) { err = "checksum ผิด"; return false; }
+      bool ok = ml == 3 ? (resp[0] == (mtype[0] | 0x10) && resp[1] == (mtype[1] | 0x10))
+              : ml == 1 ? ((resp[0] & 0x0F) == (mtype[0] & 0x0F))
+              :           (resp[0] == mtype[0] && resp[1] == mtype[1]);
+      if (!ok) err = "ตอบคนละคำสั่ง";
+      return ok;
+    }
+  }
+  rlen = got;
+  err = "ECU ไม่ตอบ";
+  return false;
+}
+
+// Wake pulse + a bare FE ping, without the 72/00/00/F0 diagnostic table init.
+bool HondaKLine::wakePing() {
+  st = K_WAKING;
+  Serial2.end();
+  pinMode(KLINE_TX_PIN, OUTPUT);
+  setIdle();   delay(300);
+  setActive(); delay(70);
+  setIdle();   delay(130);
+  startUart();
+  const uint8_t t[] = {0xFE}, d[] = {0x72};
+  uint8_t r[16], rl = 0, off = 0;
+  bool ok = xfer(t, 1, d, 1, r, rl, off, 300);
+  st = ok ? K_CONNECTED : K_ERROR;
+  return ok;
+}
+
 bool HondaKLine::probeTable(uint8_t table, uint8_t *frame, uint8_t &frameLen) {
   const uint8_t req[] = {0x72, 0x00, 0x71, table};
   frameLen = 0;

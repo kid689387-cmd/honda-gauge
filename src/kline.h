@@ -24,11 +24,17 @@ public:
   // Backup scan: ask for one table and return the whole reply frame, whatever
   // it is. Does not mark the link as broken when a table is missing.
   bool probeTable(uint8_t table, uint8_t *frame, uint8_t &frameLen);
+  // Generic Honda message helper for ROM dump. Frame = [type..][len][data..][cksum].
+  // Reply type must echo the request (3-byte: first two OR 0x10; 1-byte: low nibble).
+  // resp receives the whole reply frame; dataOff = index of its first data byte.
+  bool xfer(const uint8_t *mtype, uint8_t ml, const uint8_t *data, uint8_t dl,
+            uint8_t *resp, uint8_t &rlen, uint8_t &dataOff, uint32_t timeoutMs = 300);
+  bool wakePing();                        // wake pulse + FE ping, no diag table init
   KState state() const { return st; }
   const char *lastError() const { return err; }
 
   // last raw frame for the RAW screen
-  uint8_t lastFrame[64];
+  uint8_t lastFrame[96];
   uint8_t lastFrameLen = 0;
 
 private:

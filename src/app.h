@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 #define BRAND_NAME "อู่ช่างวัตร ฟรีดอม"
-#define FW_VERSION "0.10.0"
+#define FW_VERSION "0.11.0"
 
 #ifndef PANEL_NAME
 #define PANEL_NAME "SIM"
@@ -127,7 +127,19 @@ struct App {
   int      bkPct = 0;
   char     bkFile[40] = "";         // e.g. /backup/bk000.txt
   char     bkMsg[128] = "";
+  // ROM dump (read-only): stream the ECU program memory to the SD card
+  bool     romActive = false;
+  bool     romProbed = false;       // read command answered at address 0
+  uint32_t romAddr = 0;             // next address to read
+  uint32_t romSize = 262144;        // bytes to read (set before start)
+  uint8_t  romStep = 12;            // bytes per request frame
+  int      romPct = 0;
+  char     romFile[40] = "";        // e.g. /rom/dump000.bin
+  char     romMsg[128] = "";
 };
+// ROM dump (main.cpp)
+void actRomStart();
+void actRomStep();
 
 extern App app;
 

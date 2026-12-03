@@ -401,6 +401,81 @@ void actBackupStep() {
   }
 }
 
+// ---------------------------------------------------------------- ROM dump (read-only)
+// Streams the ECU program memory to the SD card using the Honda PGM-FI read
+// command (message type 82 82 00, data = addr[hi,lo,mid] + count). This NEVER
+// writes to the ECU. Not every ECU answers this command from the normal
+// diagnostic state; romProbed records whether address 0 replied.
+static fs::File romOut;
+static int romMiss = 0;
+
+// address is sent as three bytes: high(23..16), low(7..0), mid(15..8)
+static bool romReadChunk(uint32_t addr, uint8_t count, uint8_t *out, uint8_t &n) {
+  const uint8_t mtype[] = {0x82, 0x82, 0x00};
+  uint8_t data[] = {(uint8_t)(addr >> 16), (uint8_t)(addr & 0xFF), (uint8_t)((addr >> 8) & 0xFF), count};
+  uint8_t resp[96], rlen = 0, off = 0;
+  if (!kline.xfer(mtype, 3, data, sizeof(data), resp, rlen, off, 350)) return false;
+  if (rlen < off + count + 1) { n = 0; return false; }   // short reply
+  memcpy(out, resp + off, count);
+  n = count;
+  return true;
+}
+
+static void romFinish(bool ok, const char *msg) {
+  if (romOut) romOut.close();
+  app.romActive = false;
+  if (ok) app.romPct = 100;
+  strlcpy(app.romMsg, msg, sizeof(app.romMsg));
+  app.link = kline.state() == K_CONNECTED ? LINK_OK : LINK_NONE;
+}
+
+void actRomStart() {
+  if (app.romActive) return;
+  app.romPct = 0; app.romProbed = false;
+  if (app.set.demo) { strcpy(app.romMsg, "ปิดโหมดสาธิตก่อน (ตั้งค่า > ECU)"); return; }
+  if (!app.sdReady) { strcpy(app.romMsg, "ไม่พบการ์ด SD"); return; }
+  if (!ensureLink()) { snprintf(app.romMsg, sizeof(app.romMsg), "ต่อ ECU ไม่ได้: %s", kline.lastError()); return; }
+  // probe: does this ECU answer the read command at address 0?
+  uint8_t buf[16], n = 0;
+  if (!romReadChunk(0, app.romStep, buf, n)) {
+    snprintf(app.romMsg, sizeof(app.romMsg), "กล่องนี้ไม่ตอบคำสั่งอ่านรอม (%s) — รุ่นนี้อาจต้องปลดล็อกก่อน", kline.lastError());
+    return;
+  }
+  app.romProbed = true;
+  SD.mkdir("/rom");
+  int i = 0;
+  for (; i < 1000; i++) { snprintf(app.romFile, sizeof(app.romFile), "/rom/dump%03d.bin", i); if (!SD.exists(app.romFile)) break; }
+  romOut = SD.open(app.romFile, FILE_WRITE);
+  if (!romOut) { strcpy(app.romMsg, "สร้างไฟล์ไม่ได้"); app.romFile[0] = 0; return; }
+  app.romAddr = 0; romMiss = 0;
+  app.ecu.valid = false;
+  app.romActive = true;
+  strcpy(app.romMsg, "กำลังดูดไฟล์รอม...");
+}
+
+void actRomStep() {
+  if (!app.romActive) return;
+  if (!romOut) { romFinish(false, "ไฟล์ถูกปิด หยุดดูดรอม"); return; }
+  uint8_t buf[16], n = 0;
+  uint8_t want = app.romStep;
+  if (app.romAddr + want > app.romSize) want = app.romSize - app.romAddr;
+  if (romReadChunk(app.romAddr, want, buf, n) && n == want) {
+    romOut.write(buf, n);
+    app.romAddr += n;
+    romMiss = 0;
+  } else if (++romMiss >= 6) {
+    romMiss = 0;
+    if (!kline.wakePing()) { romFinish(false, "ECU หยุดตอบ หยุดดูดรอม (ไฟล์ที่ได้ไม่สมบูรณ์)"); return; }
+  }
+  app.romPct = app.romSize ? (int)(app.romAddr * 100ULL / app.romSize) : 0;
+  if ((app.romAddr & 0x3FF) < want) romOut.flush();   // flush about every 1 KB
+  if (app.romAddr >= app.romSize) {
+    char mm[96];
+    snprintf(mm, sizeof(mm), "สำเร็จ ได้ไฟล์ %u KB", (unsigned)(app.romSize / 1024));
+    romFinish(true, mm);
+  }
+}
+
 // ---------------------------------------------------------------- data
 static void makeDemo() {
   float t = millis() / 1000.0f;
@@ -639,6 +714,12 @@ void loop() {
   int x, y;
   webLoop();                           // phone web app (no-op when WiFi is off)
   checkBootButton();
+  if (app.romActive) {                 // ROM dump runs flat-out, not on the poll timer
+    for (int i = 0; i < 6 && app.romActive; i++) actRomStep();  // keep web UI responsive
+    webLoop();
+    if (app.needFull) { app.needFull = false; uiDrawFull(); }
+    return;
+  }
   if (app.screen == SCR_OTA) {
     if (app.needFull) { app.needFull = false; uiDrawFull(); }
     webLoop();

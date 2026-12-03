@@ -27,6 +27,8 @@ void actConnectEcu() {}
 void actSdLogFlush() {}
 void actBackupStart() {}
 void actBackupStep() {}
+void actRomStart() {}
+void actRomStep() {}
 void webStart() { app.webOn = true; }
 void webStop() { app.webOn = false; }
 void webLoop() {}
