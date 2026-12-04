@@ -109,6 +109,14 @@ table.raw td,table.raw th{padding:4px;border-bottom:1px solid var(--p2);text-ali
  .tbar button{padding:6px 8px;font-size:13px}.tbar input[type=number]{width:60px;padding:5px}.tinfo{margin:0 0 4px}
 }
 .kv input[type=text]{min-width:0}
+.mg{margin-top:12px}.mg>b{display:block;color:var(--neon);font-size:12px;letter-spacing:.12em;margin-bottom:2px}
+.mg button{margin:4px 4px 0 0;padding:9px 11px;font-size:14px}
+table.map td.d::before{content:"";position:absolute;left:0;top:0;border:5px solid transparent;border-left-color:#ff9a2a;border-top-color:#ff9a2a}
+.hx{font:13px/1.55 ui-monospace,monospace;white-space:nowrap;overflow:auto}
+.hx div span{display:inline-block;width:2.3em;text-align:center;cursor:pointer}
+.hx div span.a{width:auto;color:var(--neon);margin-right:6px;cursor:default}
+.hx span.c{background:#1c4a2d;color:#7dffb0}.hx span.d{color:#ff9a2a;font-weight:700}.hx span.h{outline:1px solid var(--pink)}
+textarea{width:100%;background:#070c16;color:var(--tx);border:1px solid var(--ln);font:13px ui-monospace,monospace;padding:8px}
 /* ---- tuner (same classes as the gauge page) ---- */
 .tbar{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
 .tbar button{margin:0;padding:8px 10px;font-size:14px}
@@ -204,7 +212,7 @@ table.map td.live{box-shadow:0 0 0 3px #fff inset}
  <div id="tEd" style="display:none">
   <div class="tbar fbar">
    <button class="g" id="eBin">เปิด BIN</button><button class="g" id="eXdf">เปิด XDF</button><button class="g" id="eSd">จากเกจ</button>
-   <button class="g" id="eAdd" style="color:var(--ok)">+ เพิ่มรายการเอง</button><button class="g" id="eExp">ส่งออก XDF</button>
+   <button class="g" id="eAdd" style="color:var(--ok)">+ เพิ่มรายการเอง</button><button class="g" id="eExp">ส่งออก XDF</button><button id="eMenu">☰ เมนูจูน</button><input type="file" id="tCmpF" hidden>
    <span class="fn" id="eFiles"></span>
   </div>
   <div class="tsplit">
@@ -272,6 +280,14 @@ table.map td.live{box-shadow:0 0 0 3px #fff inset}
   <div class="row"><button id="cOk">บันทึก</button><button class="r" id="cDel" style="display:none">ลบรายการนี้</button></div>
   <div class="msg" id="cM2"></div>
  </div></div></div>
+<!-- TunerPro-style menu -->
+<div class="modal" id="tmM"><div class="sheet">
+ <div class="hd row" style="justify-content:space-between"><b>เมนูจูน</b><button class="g" id="tmX" style="padding:4px 10px">✕</button></div>
+ <div class="bd" id="tmB"></div></div></div>
+<!-- generic sheet: info / differences / text / graph / hex / checksum -->
+<div class="modal" id="iM"><div class="sheet" style="max-height:94vh">
+ <div class="hd row" style="justify-content:space-between"><b id="iT"></b><button class="g" id="iX" style="padding:4px 10px">✕</button></div>
+ <div class="bd" id="iB"></div></div></div>
 <!-- files on the gauge SD card -->
 <div class="modal" id="gM"><div class="sheet">
  <div class="hd row" style="justify-content:space-between"><b>ไฟล์ในเกจ</b><button class="g" id="gX" style="padding:4px 10px">✕</button></div>
@@ -294,5 +310,6 @@ table.map td.live{box-shadow:0 0 0 3px #fff inset}
 <script src="app.js"></script>
 <script src="tune.js"></script>
 <script src="tune2.js"></script>
+<script src="tune3.js"></script>
 <script>startApp()</script>
 </body></html>
