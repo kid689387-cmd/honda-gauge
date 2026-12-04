@@ -92,6 +92,23 @@ table.raw td,table.raw th{padding:4px;border-bottom:1px solid var(--p2);text-ali
 .it.cur{background:#0f2d4a}
 .it input[type=number]{width:100px}
 .author{color:var(--ok);font-size:13px;margin-top:4px}
+/* ---- tuner: file bar, side list (landscape) ---- */
+.fbar{border-bottom:1px solid var(--p2);padding-bottom:6px}
+.fbar .fn{font-size:12px;color:var(--dim);flex:1;min-width:120px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tSide{display:none}
+#sL .it{cursor:pointer}#sL .it .t{font-size:14px}
+@media (orientation:landscape) and (min-width:700px){
+ .tsplit{display:grid;grid-template-columns:minmax(230px,28%) 1fr;gap:8px;align-items:start}
+ #tSide{display:flex;flex-direction:column;gap:6px;position:sticky;top:60px;max-height:calc(100vh - 140px)}
+ #sL{overflow:auto;border:1px solid var(--ln);background:#070c16;flex:1}
+ #tTitle{pointer-events:none}
+ header{padding:3px 10px}header img{height:28px}
+ nav a{padding:6px 0}nav a i{display:inline;font-size:15px;margin:0 6px 0 0}
+ body{padding-bottom:44px}
+ .mapwrap{max-height:calc(100vh - 190px)}
+ .tbar button{padding:6px 8px;font-size:13px}.tbar input[type=number]{width:60px;padding:5px}.tinfo{margin:0 0 4px}
+}
+.kv input[type=text]{min-width:0}
 /* ---- tuner (same classes as the gauge page) ---- */
 .tbar{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
 .tbar button{margin:0;padding:8px 10px;font-size:14px}
@@ -175,20 +192,29 @@ table.map td.live{box-shadow:0 0 0 3px #fff inset}
    <div class="row">จากมือถือ <input type="file" id="tBinF"></div>
    <div class="row"><select id="tBinSd"><option value="">— จากการ์ดในเกจ /ecu —</option></select><button class="g" id="tBinSdB">เปิด</button></div>
    <div class="msg" id="tBinM"></div>
-   <div style="margin-top:10px"><b>2. ไฟล์ .xdf</b></div>
+   <div style="margin-top:10px"><b>2. ไฟล์ .xdf</b> <small style="color:var(--dim)">(ไม่บังคับ)</small></div>
    <div class="row">จากมือถือ <input type="file" id="tXdfF"></div>
    <div class="row"><select id="tXdfSd"><option value="">— จากการ์ดในเกจ /ecu —</option></select><button class="g" id="tXdfSdB">เปิด</button></div>
    <div class="msg" id="tXdfM"></div>
-   <button id="tGo" disabled>เริ่มจูน</button>
+   <button id="tGo" disabled>เริ่มจูน</button><button class="g" id="tSdB">📁 เลือกจากเกจ (/ecu · /rom)</button>
+   <div class="msg">ไม่มี XDF ก็เริ่มได้ แล้วกด "+ เพิ่มรายการเอง" ใส่ตำแหน่งตารางเอง</div>
   </div>
   <div class="card warn"><h3>สำคัญ</h3><div class="msg" style="color:var(--tx)">แก้ไขได้เฉพาะไฟล์ ยังเขียนลงกล่องไม่ได้ · ยังไม่ได้แก้ checksum ของไฟล์ ถ้ากล่องรุ่นนั้นต้องใช้ checksum ต้องแก้ด้วยโปรแกรมอื่นก่อนแฟลช · เก็บไฟล์ต้นฉบับไว้เสมอ</div></div>
  </div>
  <div id="tEd" style="display:none">
+  <div class="tbar fbar">
+   <button class="g" id="eBin">เปิด BIN</button><button class="g" id="eXdf">เปิด XDF</button><button class="g" id="eSd">จากเกจ</button>
+   <button class="g" id="eAdd" style="color:var(--ok)">+ เพิ่มรายการเอง</button><button class="g" id="eExp">ส่งออก XDF</button>
+   <span class="fn" id="eFiles"></span>
+  </div>
+  <div class="tsplit">
+  <aside id="tSide"><input type="search" id="sQ" placeholder="ค้นหารายการ..."><div id="sL"></div></aside>
+  <div id="tMainP">
   <div class="tbar">
    <button class="g" id="tClose">‹</button>
    <button class="g" id="tTitle">เลือกพารามิเตอร์</button>
    <button class="g" id="tPrev">‹</button><button class="g" id="tNext">›</button>
-   <button id="tSaveB">💾 เซฟ</button>
+   <button class="g" id="tCust" style="display:none;color:var(--ok)">✎</button><button id="tSaveB">💾 เซฟ</button>
   </div>
   <div id="tTblTools">
    <div class="tbar">
@@ -208,6 +234,7 @@ table.map td.live{box-shadow:0 0 0 3px #fff inset}
   </div>
   <div id="tOne" class="card" style="display:none"></div>
   <div class="msg" id="tMsg"></div>
+  </div></div>
  </div>
 </section>
 </main>
@@ -223,6 +250,32 @@ table.map td.live{box-shadow:0 0 0 3px #fff inset}
 <div class="modal" id="m3"><div class="sheet" style="max-height:94vh">
  <div class="hd row" style="justify-content:space-between"><b id="m3T">3D</b><button class="g" id="m3X" style="padding:4px 10px">✕</button></div>
  <div class="bd"><canvas id="c3" height="360" style="touch-action:none;background:#03060b"></canvas><div class="msg">ลากเพื่อหมุน</div></div></div></div>
+<!-- add / edit a parameter by hand -->
+<div class="modal" id="cM"><div class="sheet">
+ <div class="hd row" style="justify-content:space-between"><b id="cT">เพิ่มรายการเอง</b><button class="g" id="cX" style="padding:4px 10px">✕</button></div>
+ <div class="bd">
+  <div class="kv" style="margin-top:10px">
+   <b>ชื่อ</b><input type="text" id="cN" placeholder="เช่น ตารางน้ำมันหลัก">
+   <b>ชนิด</b><select id="cK"><option value="table">ตาราง</option><option value="const">ค่าเดียว</option></select>
+   <b>ตำแหน่ง (hex)</b><input type="text" id="cA" placeholder="0x1A40" style="font-family:ui-monospace,monospace">
+   <b class="ct">แถว × คอลัมน์</b><span class="ct"><input type="number" id="cR" min="1" max="64" style="width:70px"> × <input type="number" id="cC" min="1" max="64" style="width:70px"></span>
+   <b>ขนาดข้อมูล</b><span><select id="cB"><option value="8">8 bit</option><option value="16">16 bit</option><option value="32">32 bit</option></select>
+    <select id="cLsb"><option value="0">MSB ก่อน</option><option value="1">LSB ก่อน</option></select> <label><input type="checkbox" id="cS"> ติดลบ</label></span>
+   <b>สูตรแปลงค่า</b><span><input type="text" id="cE" placeholder="X" style="width:120px;font-family:ui-monospace,monospace"> ทศนิยม <input type="number" id="cD" min="0" max="4" style="width:56px"></span>
+   <b>หน่วย</b><input type="text" id="cU" placeholder="เช่น ms, °">
+   <b class="ct">แกน X (คอลัมน์)</b><span class="ct"><input type="text" id="cXs" placeholder="0x1A00 หรือ 1000,2000,3000" style="width:100%"></span>
+   <b class="ct">แกน Y (แถว)</b><span class="ct"><input type="text" id="cYs" placeholder="0x1A20 หรือ 0,10,20,40" style="width:100%"></span>
+   <b class="ct">แกนเก็บแบบ</b><span class="ct"><select id="cAB"><option value="8">8 bit</option><option value="16">16 bit</option></select> สูตรแกน <input type="text" id="cAE" placeholder="X" style="width:90px;font-family:ui-monospace,monospace"></span>
+  </div>
+  <div class="msg">แกนใส่ได้ 2 แบบ: ตำแหน่งในไฟล์ (เช่น 0x1A00) หรือพิมพ์ค่าเองคั่นด้วยจุลภาค · เว้นว่าง = 0,1,2... · สูตรใช้ X แทนค่าดิบ เช่น X*0.1 หรือ X/2-40</div>
+  <div class="card" style="margin-top:8px;padding:8px"><div class="msg" id="cP" style="margin:0;overflow:auto;font:12px ui-monospace,monospace;white-space:pre"></div></div>
+  <div class="row"><button id="cOk">บันทึก</button><button class="r" id="cDel" style="display:none">ลบรายการนี้</button></div>
+  <div class="msg" id="cM2"></div>
+ </div></div></div>
+<!-- files on the gauge SD card -->
+<div class="modal" id="gM"><div class="sheet">
+ <div class="hd row" style="justify-content:space-between"><b>ไฟล์ในเกจ</b><button class="g" id="gX" style="padding:4px 10px">✕</button></div>
+ <div class="bd" id="gL"></div></div></div>
 <!-- app menu -->
 <div class="modal" id="mM"><div class="sheet">
  <div class="hd row" style="justify-content:space-between"><b>เมนู</b><button class="g" id="mX" style="padding:4px 10px">✕</button></div>
@@ -240,5 +293,6 @@ table.map td.live{box-shadow:0 0 0 3px #fff inset}
 </nav>
 <script src="app.js"></script>
 <script src="tune.js"></script>
+<script src="tune2.js"></script>
 <script>startApp()</script>
 </body></html>
