@@ -45,6 +45,7 @@ static void loadAll() {
   s.night     = prefs.getBool("night", false);
   s.showLogo  = prefs.getBool("logo", true);
   s.phoneApp  = prefs.getBool("app", false);
+  s.spdSrc    = prefs.getUChar("spd", 2);
   s.gaugeStyle = prefs.getUChar("gst", 0);
   s.model     = prefs.getUChar("model", 255);
   s.bright    = prefs.getUChar("bright", 100);
@@ -58,6 +59,10 @@ static void loadAll() {
   t.engineSec = prefs.getULong("engSec", 0);
   t.oilSec    = prefs.getULong("oilSec", 0);
   t.starts    = prefs.getULong("starts", 0);
+  t.odoKm     = prefs.getFloat("odo", 0);
+  t.tripAKm   = prefs.getFloat("trA", 0);
+  t.tripBKm   = prefs.getFloat("trB", 0);
+  prefs.getBytes("best", t.best, sizeof(t.best));
   app.calDone  = prefs.getBool("calDone", false);
   app.calHoriz = prefs.getBool("calHor", true);
   app.calHx0   = prefs.getInt("calHx0", 200);
@@ -88,6 +93,7 @@ void actSaveSettings() {
   prefs.putBool("night", s.night);
   prefs.putBool("logo", s.showLogo);
   prefs.putBool("app", s.phoneApp);
+  prefs.putUChar("spd", s.spdSrc);
   prefs.putUChar("gst", s.gaugeStyle);
   prefs.putUChar("model", s.model);
   prefs.putUChar("bright", s.bright);
@@ -106,6 +112,10 @@ void actSaveStats() {
   prefs.putULong("engSec", t.engineSec);
   prefs.putULong("oilSec", t.oilSec);
   prefs.putULong("starts", t.starts);
+  prefs.putFloat("odo", t.odoKm);
+  prefs.putFloat("trA", t.tripAKm);
+  prefs.putFloat("trB", t.tripBKm);
+  prefs.putBytes("best", t.best, sizeof(t.best));
   prefs.end();
 }
 
@@ -242,7 +252,7 @@ void actSdListFw() {
 }
 
 static const char *logHeader =
-  "ms,rpm,tps_pct,ect_c,iat_c,map_kpa,speed,batt_v,inj_ms,ign_deg,o2_v,stft,ltft\n";
+  "ms,rpm,tps_pct,ect_c,iat_c,map_kpa,speed,batt_v,inj_ms,ign_deg,o2_v,stft,ltft,gps_kmh,lat,lon,sats\n";
 
 void actSdLogToggle() {
   if (app.logging) {                 // stop
@@ -270,11 +280,13 @@ void actSdLogFlush() { if (app.logging && logFile) logFile.flush(); }
 static void sdLogRow() {
   if (!app.logging || !logFile) return;
   const EcuData &e = app.ecu;
-  char line[160];
+  const GpsData &g = app.gps;
+  char line[220];
   int n = snprintf(line, sizeof(line),
-    "%lu,%u,%.0f,%d,%d,%d,%d,%.2f,%.2f,%.1f,%.2f,%.3f,%.3f\n",
+    "%lu,%u,%.0f,%d,%d,%d,%d,%.2f,%.2f,%.1f,%.2f,%.3f,%.3f,%.1f,%.6f,%.6f,%u\n",
     (unsigned long)millis(), e.rpm, e.tpsPct, e.ectC, e.iatC, e.mapKpa, e.speedKmh,
-    e.battV, e.injMs, e.ignDeg, e.o2V, e.stft, e.ltft);
+    e.battV, e.injMs, e.ignDeg, e.o2V, e.stft, e.ltft,
+    g.fix ? g.speedKmh : 0.0f, g.fix ? g.lat : 0.0, g.fix ? g.lon : 0.0, g.sats);
   logFile.write((const uint8_t *)line, n);
   app.logRows++;
   if ((app.logRows & 0x1F) == 0) logFile.flush();        // persist every 32 rows
@@ -517,7 +529,11 @@ static void readWideband() {
 
 static void pollEcu() {
   readWideband();
-  if (app.set.demo) { app.link = LINK_DEMO; makeDemo(); app.liveHz = 12; app.liveRawLen = 0; return; }
+  if (app.set.demo) {
+    app.link = LINK_DEMO; makeDemo(); app.liveHz = 12; app.liveRawLen = 0;
+    perfFeed(false, millis(), app.ecu.speedKmh);   // timer works in demo too (ignored while GPS has a fix)
+    return;
+  }
   static uint32_t lastTry = 0;
   static int fails = 0;
   if (kline.state() != K_CONNECTED) {
@@ -532,6 +548,7 @@ static void pollEcu() {
   if (millis() - hzT0 >= 1000) { hzT0 = millis(); app.liveHz = hzCount; hzCount = 0; }
   if (kline.readLiveData(app.ecu)) {
     fails = 0; app.link = LINK_OK; hzCount++;
+    perfFeed(false, millis(), app.ecu.speedKmh);   // used only when the GPS has no fix
     app.liveRawLen = kline.lastFrameLen;
     memcpy(app.liveRaw, kline.lastFrame, kline.lastFrameLen);
   }
@@ -544,11 +561,14 @@ static void trackStats() {
   uint32_t now = millis();
   uint32_t dt = now - lastMs;
   lastMs = now;
+  static float savedOdo = -1;                     // GPS trips: save every 0.5 km, ECU or not
+  if (savedOdo < 0) savedOdo = app.stats.odoKm;
+  if (app.stats.odoKm - savedOdo > 0.5f) { actSaveStats(); savedOdo = app.stats.odoKm; }
   const EcuData &e = app.ecu;
   if (!e.valid) return;
   Stats &s = app.stats;
   if (e.rpm > s.peakRpm) s.peakRpm = e.rpm;
-  if (e.speedKmh > s.peakSpeed) s.peakSpeed = e.speedKmh;
+  if (speedNow() > s.peakSpeed) s.peakSpeed = speedNow();
   if (e.ectC > s.maxEct) s.maxEct = e.ectC;
   if (e.rpm > 600) {
     if (e.battV < s.minBatt) s.minBatt = e.battV;
@@ -668,7 +688,7 @@ static void splash() {
 }
 
 void setup() {
-  Serial.begin(115200);
+  gpsBegin();                        // UART0 (P1 connector) belongs to the GPS
   loadAll();
   tft.init();
   tft.setRotation(1);
@@ -715,6 +735,7 @@ static void checkBootButton() {
 void loop() {
   int x, y;
   webLoop();                           // phone web app (no-op when WiFi is off)
+  gpsLoop();
   checkBootButton();
   if (app.romActive) {                 // ROM dump runs flat-out, not on the poll timer
     for (int i = 0; i < 6 && app.romActive; i++) actRomStep();  // keep web UI responsive

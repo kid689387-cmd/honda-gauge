@@ -100,7 +100,7 @@ void headerLogo(uint16_t col) {
 }
 
 void drawStatus() {
-  if ((app.screen == SCR_GAUGE || app.screen == SCR_MENU) && app.set.gaugeStyle == 0) { gauge2Status(); return; }
+  if (((app.screen == SCR_GAUGE || app.screen == SCR_MENU) && app.set.gaugeStyle == 0) || app.screen == SCR_TIMER) { gauge2Status(); return; }
   const char *s; uint16_t c;
   switch (app.link) {
     case LINK_DEMO:  s = "DEMO";  c = C_WARN; break;
@@ -191,6 +191,15 @@ void icon(Icon ic, int cx, int cy, uint16_t col) {
       }
       tft.fillCircle(cx, cy, 13, col);
       tft.fillCircle(cx, cy, 6, C_PANEL);
+      break;
+    case IC_TIMER:                                  // stopwatch
+      tft.fillRect(cx - 4, cy - 20, 8, 4, col);
+      tft.fillRect(cx - 1, cy - 17, 3, 4, col);
+      tft.drawCircle(cx, cy + 2, 15, col);
+      tft.drawCircle(cx, cy + 2, 14, col);
+      tft.drawWideLine(cx, cy + 2, cx + 7, cy - 6, 3, C_TEXT, C_PANEL);
+      tft.fillCircle(cx, cy + 2, 3, C_TEXT);
+      tft.drawWideLine(cx + 11, cy - 12, cx + 14, cy - 15, 3, col, C_PANEL);
       break;
   }
 }

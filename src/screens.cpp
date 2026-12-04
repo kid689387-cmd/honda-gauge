@@ -91,8 +91,10 @@ static void updateGauge() {
     if (ang < 125 || ang > 235) drawScaleLabel(k);
   }
 
-  if (ok) snprintf(b, sizeof(b), "%d", e.speedKmh); else strcpy(b, "--");
+  bool sg = speedIsGps();
+  if (sg ? app.gps.fix : ok) snprintf(b, sizeof(b), "%d", speedNow()); else strcpy(b, "--");
   text(b, 6, 54, TL_DATUM, C_TEXT, C_BG, F_MD, 62);
+  text(sg ? "GPS km/h" : "km/h", 6, 80, TL_DATUM, sg ? C_TEAL : C_DIM, C_BG, F_S, 66);
   if (ok) snprintf(b, sizeof(b), "%d", e.ectC); else strcpy(b, "--");
   text(b, 314, 54, TR_DATUM, ok && e.ectC > 105 ? C_BAD : C_WARN, C_BG, F_MD, 62);
 
@@ -118,7 +120,7 @@ static const MenuItem menu[8] = {
   {"รหัสเสีย",   IC_WARN,  C_BAD,     SCR_DTC},
   {"สถิติ",      IC_PEAK,  C_WARN,    SCR_STATS},
   {"กราฟ",      IC_GRAPH, C_PURPLE,  SCR_GRAPH},
-  {"K-LINE",    IC_WAVE,  C_ACCENT2, SCR_RAW},
+  {"จับเวลา",   IC_TIMER, C_ACCENT2, SCR_TIMER},    // K-LINE raw page: Settings > ECU
   {"ตั้งค่า",     IC_GEAR,  C_DIM,     SCR_SET},
 };
 
@@ -479,9 +481,7 @@ static void drawSet() {
     setRow(4, 60, 312, "รุ่นรถ", m, C_TEAL, C_TEAL);
     setRow(4, 94, 312, "โหมดสาธิต", onOff(app.set.demo), app.set.demo ? C_WARN : C_DIM, C_WARN);
     setRow(4, 128, 312, "TX กลับขั้ว", onOff(app.set.invTx), C_WARN, C_ACCENT);
-    text("TX เปิด = ทรานซิสเตอร์  ปิด = L9637D", 10, 164, TL_DATUM, C_DIM, C_BG, F_TH);
-    snprintf(b, sizeof(b), "รหัสกล่อง: %s", app.ecmId[0] ? app.ecmId : "ยังไม่ได้อ่าน");
-    text(b, 10, 186, TL_DATUM, app.ecmId[0] ? C_TEAL : C_DIM, C_BG, F_TH);
+    setRow(4, 162, 312, "K-LINE ข้อมูลดิบ", app.ecmId[0] ? app.ecmId : ">", C_ACCENT2, C_PURPLE);
     snprintf(b, sizeof(b), "เฟิร์มแวร์ %s", FW_VERSION);
     text(b, 312, 222, MR_DATUM, C_LINE, C_BG, F_TH);
   } else if (app.setTab == 2) {
@@ -668,6 +668,7 @@ void uiDrawFull() {
     case SCR_CHECK: drawCheck(); break;
     case SCR_DTC:   drawDtc(); break;
     case SCR_STATS: drawStats(); break;
+    case SCR_TIMER: timer2Full(); break;
     case SCR_GRAPH: drawGraphFrame(); break;
     case SCR_RAW:   drawRaw(); break;
     case SCR_SET:   drawSet(); break;
@@ -686,6 +687,7 @@ void uiUpdate() {
     case SCR_ALL:   updateAll(); break;
     case SCR_CHECK: updateCheck(); break;
     case SCR_STATS: updateStats(); break;
+    case SCR_TIMER: timer2Update(); break;
     case SCR_GRAPH: updateGraph(); break;
     case SCR_MENU: case SCR_DTC: case SCR_RAW: case SCR_SET: case SCR_MODEL: drawStatus(); break;
     case SCR_ECU: case SCR_ECU_INFO: case SCR_ECU_PAGE: case SCR_ECU_OP: ecuUpdate(); break;
@@ -722,6 +724,9 @@ void uiTouch(int x, int y) {
         else { app.clearArmedMs = nowMs(); strcpy(app.dtcMsg, "กด ยืนยัน? อีกครั้งเพื่อล้างรหัส"); }
       }
       app.needFull = true;
+      break;
+    case SCR_TIMER:
+      if (timer2Touch(x, y)) go(SCR_MENU);
       break;
     case SCR_STATS:
       if (back) { go(SCR_MENU); break; }
@@ -771,6 +776,7 @@ void uiTouch(int x, int y) {
         }
         if (hit(x, y, 4, 94, 312, 32)) app.set.demo = !app.set.demo;
         else if (hit(x, y, 4, 128, 312, 32)) { app.set.invTx = !app.set.invTx; actApplyInvTx(); }
+        else if (hit(x, y, 4, 162, 312, 32)) { go(SCR_RAW); return; }
       } else if (app.setTab == 2) {
         if (hit(x, y, 4, 60, 312, 32)) { actSaveSettings(); go(SCR_OTA); actStartOta(); return; }
         if (hit(x, y, 4, 94, 312, 32)) app.set.showLogo = !app.set.showLogo;

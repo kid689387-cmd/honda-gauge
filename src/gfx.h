@@ -36,12 +36,15 @@ void drawStatus();
 void gauge2Full();                // racing-style main gauge (screens_gauge2.cpp)
 void gauge2Update();
 void gauge2Status();
+void timer2Full();                // GPS timer / trips screen (screens_gauge2.cpp)
+void timer2Update();
+bool timer2Touch(int x, int y);   // true = back to the menu
 void panel(int x, int y, int w, int h, uint16_t accent);
 void button(int x, int y, int w, int h, const char *label, uint16_t col, bool filled = false);
 void backButton();
 bool hit(int x, int y, int rx, int ry, int rw, int rh);
 
-enum Icon { IC_GAUGE, IC_LIST, IC_CHECK, IC_WARN, IC_PEAK, IC_GRAPH, IC_WAVE, IC_GEAR };
+enum Icon { IC_GAUGE, IC_LIST, IC_CHECK, IC_WARN, IC_PEAK, IC_GRAPH, IC_WAVE, IC_GEAR, IC_TIMER };
 void menu2Frame();                // racing-style menu (screens_gauge2.cpp)
 void menu2Tile(int i, const char *name, Icon ic, uint16_t themeCol);
 void menu2TileRect(int i, int &x, int &y, int &w, int &h);

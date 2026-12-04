@@ -134,6 +134,23 @@ static void apiLive() {
     appSlot = p ? p->size : 0;
     fsSize = LittleFS.totalBytes();
   }
+  {                                                   // GPS, timer, trips
+    const GpsData &g = app.gps; const Perf &p = app.perf; const Stats &t = app.stats;
+    char gb[260];
+    snprintf(gb, sizeof(gb), ",\"gps\":{\"seen\":%s,\"fix\":%s,\"sats\":%u,\"hz\":%u,\"hdop\":%.1f,\"lat\":%.6f,\"lon\":%.6f,\"kmh\":%.1f,\"alt\":%.0f,\"t\":\"%02u:%02u:%02u\"}",
+             g.seen ? "true" : "false", g.fix ? "true" : "false", g.sats, g.rateHz, g.hdop, g.lat, g.lon,
+             g.fix ? g.speedKmh : 0.0f, g.alt, g.yy ? (g.hh + 7) % 24 : 0, g.mi, g.ss);
+    o += gb;
+    snprintf(gb, sizeof(gb), ",\"perf\":{\"st\":%d,\"gps\":%s,\"el\":%lu,\"m\":%.0f,\"res\":[%lu,%lu,%lu,%lu],\"trap\":[%u,%u,%u,%u],\"best\":[%lu,%lu,%lu,%lu]}",
+             (int)p.state, p.gps ? "true" : "false", (unsigned long)p.elapsed, p.distM,
+             (unsigned long)p.res[0], (unsigned long)p.res[1], (unsigned long)p.res[2], (unsigned long)p.res[3],
+             p.trap[0], p.trap[1], p.trap[2], p.trap[3],
+             (unsigned long)t.best[0], (unsigned long)t.best[1], (unsigned long)t.best[2], (unsigned long)t.best[3]);
+    o += gb;
+    snprintf(gb, sizeof(gb), ",\"trip\":{\"odo\":%.1f,\"a\":%.1f,\"b\":%.1f},\"spdSrc\":%u,\"spd\":%d",
+             t.odoKm, t.tripAKm, t.tripBKm, app.set.spdSrc, speedNow());
+    o += gb;
+  }
   o += ",\"appKB\":"; o += appSlot / 1024;
   o += ",\"fwKB\":"; o += ESP.getSketchSize() / 1024;
   o += ",\"fsKB\":"; o += fsSize / 1024;
@@ -398,6 +415,17 @@ void webStart() {
   server->on("/api/del", HTTP_POST, apiDelete);
   server->on("/api/upload", HTTP_POST, apiUploadDone, apiUploadChunk);
   server->on("/api/backup", HTTP_POST, apiBackup);
+  server->on("/api/perf/clear", HTTP_POST, []() { perfClear(); sendText(200, "ล้างผลแล้ว"); });
+  server->on("/api/trip/reset", HTTP_POST, []() {
+    String w = server->arg("w");
+    if (w == "a") app.stats.tripAKm = 0; else if (w == "b") app.stats.tripBKm = 0; else { sendText(400, "?"); return; }
+    actSaveStats(); sendText(200, "รีเซ็ตแล้ว");
+  });
+  server->on("/api/spdsrc", HTTP_POST, []() {
+    int v = server->arg("v").toInt();
+    if (v >= 0 && v <= 2) { app.set.spdSrc = v; actSaveSettings(); }
+    sendText(200, "ok"); app.needFull = true;
+  });
   server->on("/api/rom", HTTP_POST, apiRomStart);
   server->on("/api/rom/stop", HTTP_POST, apiRomStop);
   server->on("/update", HTTP_POST, apiUpdateDone, apiUpdateChunk);

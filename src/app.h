@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 #define BRAND_NAME "อู่ช่างวัตร ฟรีดอม"
-#define FW_VERSION "0.15.2"
+#define FW_VERSION "0.16.0"
 
 #ifndef PANEL_NAME
 #define PANEL_NAME "SIM"
@@ -36,6 +36,7 @@ struct Settings {
   uint16_t maxRpm = 10000;
   uint8_t  model = 255;          // index into bikeModels (models.h), 255 = not chosen
   uint8_t  gaugeStyle = 0;       // 0 = racing (screens_gauge2.cpp), 1 = classic
+  uint8_t  spdSrc = 2;           // gauge speed: 0 = ECU, 1 = GPS, 2 = auto (GPS when it has a fix)
 };
 
 struct Stats {
@@ -44,12 +45,43 @@ struct Stats {
   int16_t  maxEct = -40;
   float    minBatt = 99, maxBatt = 0;
   uint32_t engineSec = 0, oilSec = 0, starts = 0;
+  float    odoKm = 0, tripAKm = 0, tripBKm = 0;   // from GPS distance
+  uint32_t best[4] = {0, 0, 0, 0};                // best 0-60, 0-100, 201 m, 402 m in ms (0 = none)
+};
+
+// GPS (NEO-6M on the P1 serial port, UART0). Filled by gps_nmea.cpp.
+struct GpsData {
+  bool     seen = false;          // any valid NMEA sentence received
+  bool     fix = false;           // RMC status A
+  uint8_t  sats = 0;
+  float    hdop = 99;
+  double   lat = 0, lon = 0;
+  float    alt = 0, speedKmh = 0, course = 0;
+  uint8_t  hh = 0, mi = 0, ss = 0, dd = 0, mo = 0;  // UTC
+  uint16_t yy = 0;
+  uint32_t todMs = 0;             // UTC time of day of the last fix, ms
+  uint32_t lastMs = 0;            // millis() when the last RMC arrived
+  uint8_t  rateHz = 0;            // RMC sentences per second
+  uint32_t baud = 0;              // UART speed in use
+};
+
+// Performance timer (perf.cpp): one standing start records all four targets.
+enum PerfState { PERF_WAIT, PERF_ARMED, PERF_RUN, PERF_DONE };
+struct Perf {
+  PerfState state = PERF_WAIT;
+  bool     gps = false;           // run timed from GPS (else ECU speed)
+  uint32_t elapsed = 0;           // ms since start (live)
+  float    distM = 0;             // metres since start (live)
+  uint32_t res[4] = {0, 0, 0, 0}; // this run: 0-60, 0-100, 201 m, 402 m (ms, 0 = not reached)
+  uint16_t trap[4] = {0, 0, 0, 0};// speed at the 201/402 m mark (km/h)
+  uint8_t  runs = 0;              // completed runs since power-on
 };
 
 enum Screen { SCR_GAUGE, SCR_MENU, SCR_ALL, SCR_CHECK, SCR_DTC, SCR_STATS, SCR_GRAPH, SCR_RAW, SCR_SET, SCR_OTA, SCR_MODEL,
               SCR_ECU, SCR_ECU_INFO, SCR_ECU_PAGE, SCR_ECU_OP,   // SCR_ECU* = ECU TOOL (screens_ecu.cpp)
               SCR_SDFW,                                          // firmware picker (SD card)
-              SCR_CALIB };                                       // touch calibration
+              SCR_CALIB,                                         // touch calibration
+              SCR_TIMER };                                       // GPS timer / trips (screens_gauge2.cpp)
 enum Link { LINK_DEMO, LINK_OK, LINK_WAKING, LINK_NONE };
 
 #define HIST_LEN 150
@@ -60,6 +92,9 @@ struct App {
   EcuData  ecu;
   Settings set;
   Stats    stats;
+  GpsData  gps;
+  Perf     perf;
+  uint8_t  gpsTab = 0;             // timer screen: 0 = timer, 1 = GPS / trips
   Link     link = LINK_DEMO;
   // DTC
   char     dtc[24][8];
@@ -181,4 +216,13 @@ void webLoop();              // serve requests; call every loop
 // ECU backup (main.cpp)
 void actBackupStart();       // begin scanning tables into /backup/bkNNN.txt
 void actBackupStep();        // read one table; main loop calls it while bkActive
+// GPS + timer
+void gpsBegin();             // gps.cpp: UART0 on P1, sets the module to 5 Hz
+void gpsLoop();              // read and parse NMEA; call every loop
+bool gpsParseLine(const char *line, uint32_t now);   // gps_nmea.cpp (pure, host-testable)
+int  speedNow();             // perf.cpp: gauge speed from the chosen source
+bool speedIsGps();
+void perfFeed(bool fromGps, uint32_t tMs, float kmh);   // one speed sample
+void perfClear();
+void tripAdd(float km);
 uint32_t nowMs();

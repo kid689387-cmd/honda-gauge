@@ -61,6 +61,18 @@ int main() {
   e.ectC = 86;
   e.rpm = 4450; e.speedKmh = 52; e.ectC = 86; e.battV = 13.8f; e.tpsPct = 38; e.mapKpa = 62; e.iatC = 34;
   shot(SCR_MENU, "02_menu");
+  { // GPS timer screen
+    GpsData &g = app.gps; g.seen = true; g.fix = true; g.sats = 9; g.hdop = 0.9f; g.rateHz = 5; g.alt = 12;
+    g.lat = 13.756331; g.lon = 100.501765; g.yy = 2026; g.hh = 5; g.mi = 12; g.ss = 33; g.speedKmh = 87; g.lastMs = simNow;
+    Perf &p = app.perf; p.state = PERF_DONE; p.gps = true; p.distM = 402; p.res[0] = 4210; p.res[1] = 9870; p.res[2] = 11040; p.res[3] = 16520;
+    p.trap[2] = 112; p.trap[3] = 131;
+    app.stats.best[0] = 4210; app.stats.best[1] = 9650; app.stats.best[2] = 10980; app.stats.best[3] = 16520;
+    app.stats.odoKm = 1234.5f; app.stats.tripAKm = 56.7f; app.stats.tripBKm = 8.9f;
+    app.gpsTab = 0; shot(SCR_TIMER, "16_timer");
+    app.gpsTab = 1; shot(SCR_TIMER, "17_gps");
+    app.gpsTab = 0;
+    app.gps = GpsData(); app.perf = Perf();
+  }
   shot(SCR_ALL, "03_all");
   e.rpm = 1520; e.tpsPct = 0; e.mapKpa = 33; e.injMs = 2.35f; e.battV = 14.1f;
   shot(SCR_CHECK, "04_check");

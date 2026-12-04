@@ -108,6 +108,12 @@ table.afr td.live{box-shadow:0 0 0 2px #fff inset}
  <div class="chips" style="margin:0 0 8px"><button id="vDig" class="on">ดิจิทัล</button><button id="vAna">อนาล็อก</button></div>
  <div id="anaBox" style="display:none;margin-bottom:10px"><canvas id="ag" height="300"></canvas></div>
  <div class="grid" id="cards"></div>
+ <div class="card"><h3>GPS / จับเวลา</h3>
+  <div class="kv" id="gpsKv"></div>
+  <table class="raw" style="margin-top:8px"><tr><th></th><th>รอบนี้</th><th>ดีสุด (PB)</th><th>ความเร็วที่เส้น</th></tr><tbody id="perfT"></tbody></table>
+  <div class="row" style="margin-top:6px"><button class="g" id="pfClr">ล้างผล</button><button class="g" id="trA">รีเซ็ตทริป A</button><button class="g" id="trB">รีเซ็ตทริป B</button></div>
+  <div class="row" style="margin-top:6px">ความเร็วบนเกจ <select id="spdSrc"><option value="2">อัตโนมัติ (GPS ถ้าจับสัญญาณได้)</option><option value="1">GPS</option><option value="0">ECU</option></select></div>
+  <div class="msg">จับเวลา: หยุดรถให้นิ่ง 1 วินาที จนขึ้น "พร้อม" แล้วออกตัว เกจจะจับ 0-60, 0-100, 201 m, 402 m ในรอบเดียว</div></div>
  <div class="card"><h3 id="chT">กราฟ</h3><canvas id="ch" height="170"></canvas>
   <div class="row" style="margin-top:6px"><button class="g" id="pause">หยุดชั่วคราว</button><button class="g" id="rst">ล้างค่าต่ำ/สูงสุด</button></div>
   <div class="msg">แตะช่องค่าด้านบนเพื่อเปลี่ยนกราฟ</div></div>
@@ -276,6 +282,9 @@ table.afr td.live{box-shadow:0 0 0 2px #fff inset}
   <div class="kv"><b>IO27</b><span>TX ของโมดูล K-Line</span><b>IO22</b><span>RX ของโมดูล K-Line</span><b>3.3V</b><span>VCC ฝั่งลอจิก (L9637D/โมดูลสำเร็จ)</span><b>GND</b><span>กราวด์ร่วมกับรถ</span></div>
   <div class="msg">TX กลับขั้ว (ตั้งค่า → ECU บนจอเกจ): ปิด = L9637D/โมดูลสำเร็จ · เปิด = วงจรทรานซิสเตอร์</div></div>
  <div class="card"><h3>ไฟเลี้ยงเกจ</h3><div class="msg" style="color:var(--tx)">12V รถ → Mini560 (5V) → ขา VIN + GND ของบอร์ด ห้ามต่อ 12V เข้าบอร์ดตรง</div></div>
+ <div class="card"><h3>GPS (NEO-6M) — ช่อง P1 ของบอร์ด</h3>
+  <div class="kv"><b>GPS VCC</b><span>P1 VIN</span><b>GPS GND</b><span>P1 GND</span><b>GPS TX</b><span>P1 RX (IO3)</span><b>GPS RX</b><span>P1 TX (IO1)</span></div>
+  <div class="msg">TX/RX ต่อไขว้ · เช็กขา VIN/GND ด้วยมิเตอร์ก่อนเสียบ · ถอดสาย GPS ก่อนแฟลชผ่าน USB · เสาหันขึ้นฟ้า ครั้งแรกรอ 1–5 นาที</div></div>
  <div class="card"><h3>ไวด์แบนด์ AFR (ถ้ามี)</h3><div class="msg" style="color:var(--tx)">สัญญาณ 0–5V จากกล่องไวด์แบนด์ → R 10k → IO35 (ช่อง P3) และ IO35 → R 20k → GND (ไม่เกิน 3.3V) ต่อกราวด์ร่วม แล้วตั้งค่าในหน้า AFR LOG ⚙</div></div>
  <div class="card"><h3>เปิดแอพนี้</h3><div class="msg" style="color:var(--tx)">จอเกจ: ตั้งค่า → WiFi → แอพมือถือ = เปิด (หรือกดปุ่ม BOOT ค้าง 1.5 วินาที) · มือถือต่อ WiFi HondaGauge รหัส 12345678 · เปิด Chrome ไปที่ 192.168.4.1 · ปักหมุดหน้าแรก: เมนู ⋮ ของ Chrome → เพิ่มลงในหน้าจอหลัก</div></div>
 </section>
@@ -337,7 +346,7 @@ var P=[ // key, name, unit, decimals, max for the bar, big card
  ['map','แรงดันไอดี MAP','kPa',0,110],['bat','แบตเตอรี่','V',2,16],
  ['inj','ระยะฉีดน้ำมัน','ms',2,15],['ign','องศาจุดระเบิด','°',1,50],
  ['o2','เซนเซอร์ O2','V',3,1],['stft','ชดเชยระยะสั้น','%',1,25],
- ['ltft','ชดเชยระยะยาว','%',1,25],['afr','AFR ไวด์แบนด์','',2,20]];
+ ['ltft','ชดเชยระยะยาว','%',1,25],['afr','AFR ไวด์แบนด์','',2,20],['gkmh','ความเร็ว GPS','km/h',1,160]];
 var HN=600,H={},MN={},MX={},sel='rpm',paused=false,last=null,cnt=0;
 P.forEach(function(p){H[p[0]]=[]});
 // ---- cards
@@ -369,7 +378,7 @@ var aCfg=Object.assign({src:'wb',a0:10,a5:20,div:1.5,r0:800,rs:300,rn:33,tn:25},
 function wbAfr(j){if(j.wb==null)return null;var v=j.wb/1000*aCfg.div;if(v<0.05)return null;return aCfg.a0+(aCfg.a5-aCfg.a0)*v/5}
 // ---- polling
 function poll(){fetch('/api/live',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){
- last=j;cnt=0;var a=wbAfr(j);if(a!=null&&j.valid)j.d.afr=a;onLive(j)}).catch(function(){cnt++;if(cnt>2){$('dot').className='dot';$('st').textContent='ขาดการเชื่อมต่อ'}})
+ last=j;cnt=0;var a=wbAfr(j);if(a!=null&&j.valid)j.d.afr=a;if(j.gps&&j.gps.fix&&j.valid)j.d.gkmh=j.gps.kmh;onLive(j)}).catch(function(){cnt++;if(cnt>2){$('dot').className='dot';$('st').textContent='ขาดการเชื่อมต่อ'}})
  .finally(function(){setTimeout(poll,document.hidden?1500:250)})}
 var LN={ok:'ต่อ ECU แล้ว',demo:'โหมดสาธิต',waking:'กำลังปลุก ECU',none:'ไม่พบ ECU'};
 var wasBk=false,wasRom=false;
@@ -386,7 +395,7 @@ function onLive(j){
   var h=H[k];h.push(v);if(h.length>HN)h.shift()});
   if(tab=='live')drawChart();raw(j.raw);
   if(rec){rec.push([Date.now()-recT0].concat(P.map(function(p){return j.d[p[0]]==null?'':j.d[p[0]]})));$('phS').textContent='กำลังบันทึก '+rec.length+' แถว · '+((Date.now()-recT0)/1000).toFixed(0)+' วินาที'}}
- afrLive(j);tuneLive(j);if(tab=='live'&&anaMode&&!paused&&j.valid)drawAna();if(tab=='home')homeView();if(tab=='flash')flashView();
+ afrLive(j);tuneLive(j);gpsView(j);if(tab=='live'&&anaMode&&!paused&&j.valid)drawAna();if(tab=='home')homeView();if(tab=='flash')flashView();
  $('lgS').innerHTML=!j.sd?'<span style="color:var(--warn)">ไม่พบการ์ด SD</span>':j.log?'<span style="color:var(--bad)">● กำลังบันทึก</span> '+esc(j.logName)+' · '+j.rows+' แถว':'การ์ดพร้อม '+j.sdMB+' MB'+(j.sdMsg?' · '+esc(j.sdMsg):'');
  $('lgB').textContent=j.log?'หยุดบันทึก':'เริ่มบันทึก';$('lgB').className=j.log?'r':'';
  $('bkP').style.width=j.bk.pct+'%';$('bkB').disabled=j.bk.on;
@@ -836,5 +845,21 @@ function drawAna(){var c=$('ag'),dp=devicePixelRatio,w=c.clientWidth*dp,h=300*dp
  var r=Math.min(w*0.13,h*0.18);dial(x,w*0.8,h*0.24,r,d.spd,0,160,null,'ความเร็ว','km/h',0,dp);
  dial(x,w*0.8,h*0.72,r,d.ect,0,130,105,'อุณหภูมิ','°C',0,dp)}
 setAna(anaMode);
+// ================================================================ GPS / timer
+var PN=['0-60','0-100','201 m','402 m'],PS=['หยุดรถให้นิ่ง','พร้อม ออกตัวได้','กำลังจับเวลา','เสร็จแล้ว'],lastRuns='';
+function sec(ms){return ms?(ms/1000).toFixed(2)+' s':'--'}
+function gpsView(j){if(!j.gps||tab!='live')return;var g=j.gps,p=j.perf,t=j.trip;
+ $('gpsKv').innerHTML='<b>GPS</b><span>'+(!g.seen?'<span style="color:var(--bad)">ไม่พบโมดูล</span>':!g.fix?'<span style="color:var(--warn)">กำลังหาดาวเทียม</span>':'<span style="color:var(--ok)">จับสัญญาณได้</span>')+' · '+g.sats+' ดวง · '+g.hz+' Hz · HDOP '+g.hdop+'</span>'+
+  (g.fix?'<b>ตำแหน่ง</b><span>'+g.lat+', '+g.lon+' · สูง '+g.alt+' m</span>':'')+'<b>เวลา</b><span>'+g.t+'</span>'+
+  '<b>ทริป</b><span>ODO '+t.odo+' km · A '+t.a+' km · B '+t.b+' km</span>'+
+  '<b>จับเวลา</b><span>'+PS[p.st]+(p.st==2?' '+(p.el/1000).toFixed(1)+' s · '+p.m+' m':'')+' · '+(p.gps?'ใช้ GPS':'ใช้ความเร็ว ECU')+'</span>';
+ var r=JSON.stringify(p.res)+JSON.stringify(p.best);
+ if(r!=lastRuns){lastRuns=r;$('perfT').innerHTML=PN.map(function(n,i){return '<tr><td>'+n+'</td><td'+(p.res[i]&&p.res[i]==p.best[i]?' style="color:var(--warn)"':'')+'>'+sec(p.res[i])+'</td><td>'+sec(p.best[i])+'</td><td>'+(p.trap[i]?p.trap[i]+' km/h':'')+'</td></tr>'}).join('');
+  if(p.st==3&&(p.res[0]||p.res[1]||p.res[2]||p.res[3]))hist('จับเวลา: '+PN.map(function(n,i){return n+' '+sec(p.res[i])}).join(' · '))}
+ if(document.activeElement!==$('spdSrc'))$('spdSrc').value=j.spdSrc}
+$('pfClr').onclick=function(){post('/api/perf/clear')};
+$('trA').onclick=function(){if(confirm('รีเซ็ตทริป A?'))post('/api/trip/reset?w=a')};
+$('trB').onclick=function(){if(confirm('รีเซ็ตทริป B?'))post('/api/trip/reset?w=b')};
+$('spdSrc').onchange=function(){post('/api/spdsrc?v='+this.value)};
 poll();
 </script></body></html>

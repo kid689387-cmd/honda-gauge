@@ -263,10 +263,18 @@ void gauge2Update() {
   // speed: clear the whole inside of the box (not just a text-width strip) so a
   // wide 3-digit number never leaves marks; 3 digits use a smaller font to fit
   static int lastSpd = -2;
-  int spd = ok ? e.speedKmh : -1;
-  if (spd != lastSpd || fresh) {
+  static int lastSrc = -1;
+  bool sg = speedIsGps();
+  bool have = sg ? app.gps.fix : ok;
+  int spd = have ? speedNow() : -1;
+  if (spd != lastSpd || fresh || (int)sg != lastSrc) {
     lastSpd = spd;
-    if (ok) snprintf(b, sizeof(b), "%d", spd); else strcpy(b, "--");
+    if ((int)sg != lastSrc || fresh) {               // label shows where the speed comes from
+      lastSrc = sg;
+      tft.fillRect(10, 87, 58, 15, K_PANEL);
+      text(sg ? "GPS km/h" : "km/h", 38, 94, MC_DATUM, sg ? K_CYAN : K_WHITE, K_PANEL, F_S);
+    }
+    if (have) snprintf(b, sizeof(b), "%d", spd); else strcpy(b, "--");
     tft.fillRect(21, 49, 53, 36, K_PANEL);            // inside of the box, following
     tft.fillRect(8, 61, 13, 24, K_PANEL);             // its cut top-left corner
     tft.fillTriangle(8, 61, 21, 48, 21, 61, K_PANEL);
@@ -389,4 +397,155 @@ void menu2Tile(int i, const char *name, Icon ic, uint16_t themeCol) {
   uint16_t icCol = edge == K_GLOW ? K_CYAN : edge;
   icon(ic, x + w / 2, y + 27, icCol);
   text(name, x + w / 2, y + 58, MC_DATUM, K_WHITE, C_PANEL, F_TH);
+}
+
+// ================================================================ GPS timer / trips
+// Tab 0: standing-start timer (0-60, 0-100, 201 m, 402 m) from perf.cpp.
+// Tab 1: GPS status, trip meters, and which speed the gauge shows.
+static int t2Armed = 0;                 // 1 = clear PB, 2 = trip A, 3 = trip B (second tap confirms)
+static uint32_t t2ArmedMs = 0;
+static const char *perfName[4] = {"0-60", "0-100", "201 m", "402 m"};
+
+static bool armed(int what) { return t2Armed == what && nowMs() - t2ArmedMs < 3000; }
+
+static void fmtSec(char *b, size_t n, uint32_t ms) {
+  if (!ms) { strcpy(b, "--.--"); return; }
+  snprintf(b, n, "%lu.%02lu", (unsigned long)(ms / 1000), (unsigned long)(ms % 1000 / 10));
+}
+
+static void t2Tab(int x, int w, const char *label, bool on) {
+  slantButton(x, 42, w, 24, on ? K_CYAN : K_GLOW2, on ? RGB(12, 40, 70) : K_PANEL);
+  text(label, x + w / 2, 53, MC_DATUM, on ? K_WHITE : K_DIM, on ? RGB(12, 40, 70) : K_PANEL, F_TH);
+}
+
+static const char *srcName() {
+  return app.set.spdSrc == 0 ? "ECU" : app.set.spdSrc == 1 ? "GPS" : "อัตโนมัติ";
+}
+
+void timer2Full() {
+  tft.fillScreen(K_BG);
+  drawHeader2();
+  gauge2Status();
+  t2Tab(8, 150, "จับเวลา", app.gpsTab == 0);
+  t2Tab(164, 150, "GPS / ทริป", app.gpsTab == 1);
+  if (app.gpsTab == 0) {
+    cutPanel(6, 74, 164, 122, 10, K_GLOW, K_GLOW2, K_PANEL);
+    cutPanel(176, 74, 140, 122, 10, K_GLOW, K_GLOW2, K_PANEL);
+    for (int i = 1; i < 4; i++) tft.drawFastHLine(182, 74 + i * 30, 128, K_GLOW2);
+    for (int i = 0; i < 4; i++) text(perfName[i], 184, 77 + i * 30, TL_DATUM, K_DIM, K_PANEL, F_S);
+    text("s", 156, 128, MC_DATUM, K_DIM, K_PANEL, F_S);
+    slantButton(120, 206, 92, 28, K_GLOW, K_PANEL);
+    text("ล้างผล", 166, 219, MC_DATUM, K_WHITE, K_PANEL, F_TH);
+    bool a = armed(1);
+    slantButton(220, 206, 94, 28, a ? K_RED : K_GLOW, a ? K_RED2 : K_PANEL);
+    text(a ? "ยืนยัน?" : "ล้าง PB", 267, 219, MC_DATUM, K_WHITE, a ? K_RED2 : K_PANEL, F_TH);
+  } else {
+    cutPanel(6, 74, 150, 122, 10, K_GLOW, K_GLOW2, K_PANEL);
+    cutPanel(164, 74, 152, 122, 10, K_GLOW, K_GLOW2, K_PANEL);
+    const char *lab[3] = {"ODO", "TRIP A", "TRIP B"};
+    for (int i = 0; i < 3; i++) {
+      text(lab[i], 172, 82 + i * 28, TL_DATUM, K_DIM, K_PANEL, F_S);
+      if (i) tft.drawFastHLine(170, 76 + i * 28, 140, K_GLOW2);
+    }
+    tft.drawFastHLine(170, 160, 140, K_GLOW2);
+  }
+  slantButton(8, 206, 104, 28, K_GLOW, K_PANEL);
+  tft.fillTriangle(22, 220, 29, 214, 29, 226, K_WHITE);
+  tft.fillRect(28, 218, 8, 4, K_WHITE);
+  text("เมนู", 70, 219, MC_DATUM, K_WHITE, K_PANEL, F_TH);
+}
+
+void timer2Update() {
+  char b[40];
+  const Perf &p = app.perf;
+  const GpsData &g = app.gps;
+  if (app.gpsTab == 0) {
+    // status line
+    const char *st; uint16_t c;
+    switch (p.state) {
+      case PERF_ARMED: st = "พร้อม ออกตัวได้"; c = C_OK; break;
+      case PERF_RUN:   st = "กำลังจับเวลา";    c = K_CYAN; break;
+      case PERF_DONE:  st = "เสร็จแล้ว";        c = K_YEL; break;
+      default:         st = "หยุดรถให้นิ่ง";    c = K_DIM; break;
+    }
+    static const char *lastSt = nullptr;
+    if (st != lastSt) { lastSt = st; tft.fillRect(12, 80, 154, 20, K_PANEL); text(st, 14, 82, TL_DATUM, c, K_PANEL, F_TH); }
+    // big time: live while running, else the 0-100 result (or the latest reached)
+    uint32_t show = p.state == PERF_RUN ? p.elapsed : (p.res[1] ? p.res[1] : p.res[0]);
+    fmtSec(b, sizeof(b), show);
+    text(b, 80, 128, MC_DATUM, p.state == PERF_RUN ? K_CYAN : K_WHITE, K_PANEL, F_TITLE, 128);
+    snprintf(b, sizeof(b), "%d km/h   %.0f m", speedNow(), p.state == PERF_RUN || p.state == PERF_DONE ? p.distM : 0.0f);
+    text(b, 88, 158, MC_DATUM, K_WHITE, K_PANEL, F_S, 150);
+    if (p.gps) snprintf(b, sizeof(b), "GPS  %u SAT  %u Hz", g.sats, g.rateHz);
+    else snprintf(b, sizeof(b), "ECU speed (no GPS fix)");
+    text(b, 88, 180, MC_DATUM, p.gps ? K_CYAN : K_DIM, K_PANEL, F_S, 150);
+    // results
+    for (int i = 0; i < 4; i++) {
+      int y = 74 + i * 30;
+      fmtSec(b, sizeof(b), p.res[i]);
+      text(b, 310, y + 10, MR_DATUM, p.res[i] && p.res[i] == app.stats.best[i] ? K_YEL : K_WHITE, K_PANEL, F_S, 62);
+      char pb[12]; fmtSec(pb, sizeof(pb), app.stats.best[i]);
+      snprintf(b, sizeof(b), "PB %s", pb);
+      text(b, 310, y + 23, MR_DATUM, K_DIM, K_PANEL, F_S, 66);
+      if (i >= 2) {                                    // speed at the line, under the name
+        if (p.trap[i]) snprintf(b, sizeof(b), "@%u", p.trap[i]); else b[0] = 0;
+        text(b, 184, y + 23, ML_DATUM, K_CYAN, K_PANEL, F_S, 40);
+      }
+    }
+  } else {
+    // GPS status
+    const char *st; uint16_t c;
+    if (!g.seen) { st = "ไม่พบโมดูล GPS"; c = K_RED; }
+    else if (!g.fix) { st = "กำลังหาดาวเทียม"; c = K_YEL; }
+    else { st = "จับสัญญาณได้"; c = C_OK; }
+    static const char *lastSt = nullptr;
+    if (st != lastSt) { lastSt = st; tft.fillRect(12, 80, 140, 20, K_PANEL); text(st, 14, 82, TL_DATUM, c, K_PANEL, F_TH); }
+    snprintf(b, sizeof(b), "SAT %u  HDOP %.1f", g.sats, g.hdop);
+    text(b, 14, 108, TL_DATUM, K_WHITE, K_PANEL, F_S, 138);
+    snprintf(b, sizeof(b), "%u Hz  ALT %.0f m", g.rateHz, g.alt);
+    text(b, 14, 126, TL_DATUM, K_WHITE, K_PANEL, F_S, 138);
+    if (g.fix) snprintf(b, sizeof(b), "%.6f", g.lat); else strcpy(b, "--");
+    text(b, 14, 144, TL_DATUM, K_DIM, K_PANEL, F_S, 138);
+    if (g.fix) snprintf(b, sizeof(b), "%.6f", g.lon); else strcpy(b, "--");
+    text(b, 14, 160, TL_DATUM, K_DIM, K_PANEL, F_S, 138);
+    if (g.yy) snprintf(b, sizeof(b), "%02u:%02u:%02u", (g.hh + 7) % 24, g.mi, g.ss);   // Thailand UTC+7
+    else strcpy(b, "--:--:--");
+    text(b, 14, 178, TL_DATUM, K_CYAN, K_PANEL, F_S, 138);
+    // trips
+    float v[3] = {app.stats.odoKm, app.stats.tripAKm, app.stats.tripBKm};
+    for (int i = 0; i < 3; i++) {
+      if (i && armed(i + 1)) strcpy(b, "แตะอีกครั้ง");
+      else snprintf(b, sizeof(b), i ? "%.1f km" : "%.0f km", v[i]);
+      text(b, 310, 88 + i * 28, MR_DATUM, i && armed(i + 1) ? K_RED : K_WHITE, K_PANEL, i && armed(i + 1) ? F_TH : F_S, 82);
+    }
+    snprintf(b, sizeof(b), "เกจ: %s", srcName());          // gauge speed source; tap: auto / GPS / ECU
+    text(b, 240, 177, MC_DATUM, K_CYAN, K_PANEL, F_TH, 140);
+  }
+}
+
+bool timer2Touch(int x, int y) {
+  if (y >= 202 && x < 116) return true;                       // back to the menu
+  if (y >= 40 && y < 70) {                                    // tabs
+    int t = x < 160 ? 0 : 1;
+    if (t != app.gpsTab) { app.gpsTab = t; app.needFull = true; }
+    return false;
+  }
+  if (app.gpsTab == 0) {
+    if (y >= 202 && x >= 116 && x < 216) perfClear();
+    else if (y >= 202 && x >= 216) {
+      if (armed(1)) { memset(app.stats.best, 0, sizeof(app.stats.best)); actSaveStats(); t2Armed = 0; }
+      else { t2Armed = 1; t2ArmedMs = nowMs(); }
+      app.needFull = true;
+    }
+  } else if (x >= 164) {
+    if (y >= 102 && y < 130) {                                // trip A
+      if (armed(2)) { app.stats.tripAKm = 0; actSaveStats(); t2Armed = 0; } else { t2Armed = 2; t2ArmedMs = nowMs(); }
+    } else if (y >= 130 && y < 158) {                         // trip B
+      if (armed(3)) { app.stats.tripBKm = 0; actSaveStats(); t2Armed = 0; } else { t2Armed = 3; t2ArmedMs = nowMs(); }
+    } else if (y >= 158 && y < 200) {                         // speed source: auto -> GPS -> ECU
+      app.set.spdSrc = app.set.spdSrc == 2 ? 1 : app.set.spdSrc == 1 ? 0 : 2;
+      actSaveSettings();
+    }
+  }
+  return false;
 }
