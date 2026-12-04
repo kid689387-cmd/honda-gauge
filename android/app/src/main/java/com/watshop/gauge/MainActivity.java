@@ -40,6 +40,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -93,12 +94,11 @@ public class MainActivity extends Activity {
         l.setGravity(Gravity.CENTER);
         l.setBackgroundColor(BG);
         l.setPadding(48, 48, 48, 48);
-        TextView title = new TextView(this);
-        title.setText("WATshop Gauge");
-        title.setTextColor(Color.rgb(92, 196, 255));
-        title.setTextSize(26);
-        title.setGravity(Gravity.CENTER);
-        l.addView(title);
+        ImageView logo = new ImageView(this);           // WATshop logo (res/drawable-nodpi/logo.png)
+        logo.setImageResource(R.drawable.logo);
+        logo.setAdjustViewBounds(true);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        l.addView(logo, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         coverMsg = new TextView(this);
         coverMsg.setTextColor(Color.rgb(200, 212, 226));
         coverMsg.setTextSize(17);
