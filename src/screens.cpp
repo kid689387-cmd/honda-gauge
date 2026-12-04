@@ -51,6 +51,7 @@ static const int TILE_Y = 190, TILE_H = 48;
 static const char *tileName[] = {"BAT V", "TPS %", "MAP kPa", "IAT °C"};
 
 static void drawGaugeFull() {
+  if (app.set.gaugeStyle == 0) { gauge2Full(); return; }
   tft.fillScreen(C_BG);
   headerLogo(C_ACCENT);
   // thin outer ring
@@ -72,6 +73,7 @@ static void drawGaugeFull() {
 }
 
 static void updateGauge() {
+  if (app.set.gaugeStyle == 0) { gauge2Update(); return; }
   const EcuData &e = app.ecu;
   bool ok = e.valid;
   int lit = ok ? (int)((float)e.rpm * G_SEG / app.set.maxRpm + 0.5f) : 0;
@@ -463,7 +465,8 @@ static void drawSet() {
     setRow(162, 94, 154, "รอบสูงสุด", b, C_WARN, C_ACCENT);
     setRow(4, 128, 154, "กลับสีจอ", onOff(app.set.invColor), C_WARN, C_ACCENT);
     setRow(162, 128, 154, "คาลิเบรต", ">", C_ACCENT2, C_PURPLE);
-    setRow(4, 162, 312, "ทดสอบสีจอ", ">", C_ACCENT2, C_PURPLE);
+    setRow(4, 162, 154, "ทดสอบสีจอ", ">", C_ACCENT2, C_PURPLE);
+    setRow(162, 162, 154, "หน้าเกจ", app.set.gaugeStyle ? "คลาสสิก" : "เรซซิ่ง", C_WARN, C_ACCENT);
   } else if (app.setTab == 1) {
     char m[64];
     if (app.set.model < BIKE_COUNT) snprintf(m, sizeof(m), "%s  >", bikeModels[app.set.model].name);
@@ -748,7 +751,8 @@ void uiTouch(int x, int y) {
         else if (hit(x, y, 162, 94, 154, 32)) { app.set.maxRpm = app.set.maxRpm >= 14000 ? 8000 : app.set.maxRpm + 2000; }
         else if (hit(x, y, 4, 128, 154, 32)) { app.set.invColor = !app.set.invColor; actApplyInvert(); }
         else if (hit(x, y, 162, 128, 154, 32)) { app.calStep = 0; go(SCR_CALIB); return; }
-        else if (hit(x, y, 4, 162, 312, 32)) { uiColorTest(); app.holdUntil = nowMs() + 3000; }
+        else if (hit(x, y, 4, 162, 154, 32)) { uiColorTest(); app.holdUntil = nowMs() + 3000; }
+        else if (hit(x, y, 162, 162, 154, 32)) app.set.gaugeStyle = app.set.gaugeStyle ? 0 : 1;
       } else if (app.setTab == 1) {
         if (hit(x, y, 4, 60, 312, 32)) {
           if (app.set.model < BIKE_COUNT) {          // open the list on the chosen bike's page

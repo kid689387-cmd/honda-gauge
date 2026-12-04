@@ -33,6 +33,9 @@ int  textWidth(const char *s, Font f);
 void headerLogo(uint16_t col);   // title bar with the shop logo sticker
 void header(const char *title, uint16_t col);
 void drawStatus();
+void gauge2Full();                // racing-style main gauge (screens_gauge2.cpp)
+void gauge2Update();
+void gauge2Status();
 void panel(int x, int y, int w, int h, uint16_t accent);
 void button(int x, int y, int w, int h, const char *label, uint16_t col, bool filled = false);
 void backButton();

@@ -100,6 +100,7 @@ void headerLogo(uint16_t col) {
 }
 
 void drawStatus() {
+  if (app.screen == SCR_GAUGE && app.set.gaugeStyle == 0) { gauge2Status(); return; }
   const char *s; uint16_t c;
   switch (app.link) {
     case LINK_DEMO:  s = "DEMO";  c = C_WARN; break;

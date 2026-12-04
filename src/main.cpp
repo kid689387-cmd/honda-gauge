@@ -45,6 +45,7 @@ static void loadAll() {
   s.night     = prefs.getBool("night", false);
   s.showLogo  = prefs.getBool("logo", true);
   s.phoneApp  = prefs.getBool("app", false);
+  s.gaugeStyle = prefs.getUChar("gst", 0);
   s.model     = prefs.getUChar("model", 255);
   s.bright    = prefs.getUChar("bright", 100);
   s.maxRpm    = prefs.getUShort("maxRpm", 10000);
@@ -87,6 +88,7 @@ void actSaveSettings() {
   prefs.putBool("night", s.night);
   prefs.putBool("logo", s.showLogo);
   prefs.putBool("app", s.phoneApp);
+  prefs.putUChar("gst", s.gaugeStyle);
   prefs.putUChar("model", s.model);
   prefs.putUChar("bright", s.bright);
   prefs.putUShort("maxRpm", s.maxRpm);

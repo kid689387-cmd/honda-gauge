@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 #define BRAND_NAME "อู่ช่างวัตร ฟรีดอม"
-#define FW_VERSION "0.12.0"
+#define FW_VERSION "0.13.0"
 
 #ifndef PANEL_NAME
 #define PANEL_NAME "SIM"
@@ -35,6 +35,7 @@ struct Settings {
   uint8_t  bright = 100;          // percent
   uint16_t maxRpm = 10000;
   uint8_t  model = 255;          // index into bikeModels (models.h), 255 = not chosen
+  uint8_t  gaugeStyle = 0;       // 0 = racing (screens_gauge2.cpp), 1 = classic
 };
 
 struct Stats {

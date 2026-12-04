@@ -1,0 +1,271 @@
+// Main gauge, "racing" style: neon-blue panels, thick RPM arc with a red zone,
+// speed box (left), engine-temp box (right), four tiles with icons, logo sticker.
+// Drawn with TFT_eSPI primitives only (no full-screen bitmap: no flash room).
+#include "app.h"
+#include "gfx.h"
+#include "brand_logo.h"
+#include <stdio.h>
+#include <string.h>
+#include <math.h>
+
+// ---------------------------------------------------------------- palette
+static constexpr uint16_t K_BG     = C_BG;                // same as the logo background
+static constexpr uint16_t K_PANEL  = RGB(10, 20, 36);
+static constexpr uint16_t K_GLOW   = RGB(24, 150, 255);   // neon blue
+static constexpr uint16_t K_GLOW2  = RGB(14, 60, 120);    // outer glow
+static constexpr uint16_t K_CYAN   = RGB(70, 220, 255);
+static constexpr uint16_t K_RED    = RGB(255, 40, 40);
+static constexpr uint16_t K_RED2   = RGB(120, 18, 22);
+static constexpr uint16_t K_OFF    = RGB(22, 34, 52);     // unlit arc segment
+static constexpr uint16_t K_WHITE  = RGB(240, 245, 250);
+static constexpr uint16_t K_DIM    = RGB(120, 140, 165);
+static constexpr uint16_t K_YEL    = RGB(255, 214, 0);
+
+// ---------------------------------------------------------------- geometry
+static const int CX = 160, CY = 120, R_OUT = 84, R_IN = 69;
+static const int A0 = 60, A1 = 300;            // 0 deg = 6 o'clock, clockwise
+static const int NSEG = 48;
+static const float RED_FROM = 0.75f;           // red zone starts at 75 % of max rpm
+static int lit2 = -1;
+
+static const int TILE_Y = 178, TILE_H = 52, TILE_W = 76;
+
+static void polar(float ang, float r, int &x, int &y) {
+  float a = ang * 0.0174533f;
+  x = CX - (int)lroundf(r * sinf(a));
+  y = CY + (int)lroundf(r * cosf(a));
+}
+
+// ---------------------------------------------------------------- shapes
+// Panel with cut corners (top-left and bottom-right) and a two-tone neon edge.
+static void cutPanel(int x, int y, int w, int h, int cut, uint16_t edge, uint16_t glow, uint16_t fill) {
+  // fill: rectangle minus two triangles
+  tft.fillRect(x + cut, y, w - cut, h - cut, fill);
+  tft.fillRect(x, y + cut, w - cut, h - cut, fill);
+  tft.fillTriangle(x, y + cut, x + cut, y, x + cut, y + cut, fill);
+  tft.fillTriangle(x + w - cut, y + h, x + w, y + h - cut, x + w - cut, y + h - cut, fill);
+  for (int g = 1; g >= 0; g--) {              // outer glow first, then the bright edge
+    uint16_t c = g ? glow : edge;
+    int o = g;
+    int x0 = x - o, y0 = y - o, x1 = x + w - 1 + o, y1 = y + h - 1 + o;
+    tft.drawLine(x0 + cut, y0, x1, y0, c);
+    tft.drawLine(x1, y0, x1, y1 - cut, c);
+    tft.drawLine(x1, y1 - cut, x1 - cut, y1, c);
+    tft.drawLine(x1 - cut, y1, x0, y1, c);
+    tft.drawLine(x0, y1, x0, y0 + cut, c);
+    tft.drawLine(x0, y0 + cut, x0 + cut, y0, c);
+  }
+}
+
+static void pill(int x, int y, int w, int h, uint16_t edge) {
+  tft.fillRoundRect(x, y, w, h, h / 2, K_BG);
+  tft.drawRoundRect(x - 1, y - 1, w + 2, h + 2, h / 2 + 1, K_GLOW2);
+  tft.drawRoundRect(x, y, w, h, h / 2, edge);
+}
+
+// ---------------------------------------------------------------- small icons (about 18x12)
+static void icBattery(int x, int y, uint16_t c) {
+  tft.drawRect(x, y + 2, 18, 11, c);
+  tft.fillRect(x + 3, y, 3, 2, c); tft.fillRect(x + 12, y, 3, 2, c);
+  tft.drawFastHLine(x + 3, y + 7, 4, c);
+  tft.drawFastHLine(x + 11, y + 7, 4, c); tft.drawFastVLine(x + 13, y + 5, 5, c);
+}
+static void icThrottle(int x, int y, uint16_t c) {
+  tft.drawArc(x + 9, y + 11, 9, 8, 90, 270, c, K_PANEL, false);
+  tft.drawLine(x + 9, y + 11, x + 15, y + 4, c);
+  tft.fillCircle(x + 9, y + 11, 2, c);
+}
+static void icEngine(int x, int y, uint16_t c) {
+  tft.drawRect(x + 4, y + 3, 11, 9, c);
+  tft.drawFastHLine(x + 6, y + 1, 7, c); tft.drawFastVLine(x + 9, y + 1, 2, c);
+  tft.drawFastHLine(x, y + 7, 4, c); tft.drawFastVLine(x, y + 5, 5, c);
+  tft.drawLine(x + 15, y + 5, x + 18, y + 3, c); tft.drawLine(x + 15, y + 10, x + 18, y + 12, c);
+  tft.drawFastVLine(x + 18, y + 3, 10, c);
+}
+static void icTherm(int x, int y, uint16_t c, uint16_t bg) {
+  tft.drawRoundRect(x + 6, y, 5, 10, 2, c);
+  tft.fillCircle(x + 8, y + 11, 3, c);
+  tft.drawFastHLine(x + 12, y + 3, 3, c); tft.drawFastHLine(x + 12, y + 6, 3, c);
+  for (int i = 0; i < 2; i++) {             // waves
+    int wy = y + 15 + i * 3;
+    for (int k = 0; k < 18; k += 6) { tft.drawLine(x + k, wy, x + k + 3, wy - 1, c); tft.drawLine(x + k + 3, wy - 1, x + k + 6, wy, c); }
+  }
+  (void)bg;
+}
+static void icBolt(int x, int y, uint16_t c) {
+  tft.fillTriangle(x + 6, y, x + 1, y + 7, x + 5, y + 7, c);
+  tft.fillTriangle(x + 4, y + 6, x + 8, y + 6, x + 3, y + 13, c);
+}
+
+// ---------------------------------------------------------------- RPM arc
+static uint16_t segCol(int i) {
+  float t = (float)i / (NSEG - 1);
+  if (t >= RED_FROM) return K_RED;
+  // dark blue -> neon cyan
+  float k = t / RED_FROM;
+  uint8_t r = (uint8_t)(20 + 50 * k), g = (uint8_t)(90 + 130 * k), b = 255;
+  return RGB(r, g, b);
+}
+
+static void drawSeg2(int i, bool on) {
+  float span = (float)(A1 - A0) / NSEG;
+  int a = A0 + (int)(i * span) + 1;
+  int b = A0 + (int)((i + 1) * span);
+  uint16_t off = ((float)i / (NSEG - 1) >= RED_FROM) ? K_RED2 : K_OFF;
+  tft.drawArc(CX, CY, R_OUT, R_IN, a, b, on ? segCol(i) : off, K_BG, false);
+}
+
+static int topK() { int t = app.set.maxRpm / 1000; return t < 4 ? 4 : t; }
+
+static void dialLabel(int k) {
+  int top = topK();
+  if (top > 12 && k % 2) return;
+  float ang = A0 + (float)(A1 - A0) * k / top;
+  int x, y; polar(ang, R_IN - 14, x, y);
+  char s[4]; snprintf(s, sizeof(s), "%d", k);
+  bool red = (float)k / top >= RED_FROM - 0.001f;
+  text(s, x, y, MC_DATUM, red ? K_RED : K_WHITE, K_BG, F_S);
+}
+
+static void drawDial() {
+  int top = topK();
+  // outer neon rim: blue, then red over the red zone
+  int aRed = A0 + (int)((A1 - A0) * RED_FROM);
+  tft.drawArc(CX, CY, R_OUT + 6, R_OUT + 4, A0, aRed, K_GLOW, K_BG, true);
+  tft.drawArc(CX, CY, R_OUT + 6, R_OUT + 4, aRed, A1, K_RED, K_BG, true);
+  tft.drawArc(CX, CY, R_OUT + 8, R_OUT + 7, A0, A1, K_GLOW2, K_BG, true);
+  // segments
+  lit2 = -1;
+  for (int i = 0; i < NSEG; i++) drawSeg2(i, false);
+  // ticks: long white at every 1000, short at 500, both just inside the band
+  for (int k = 0; k <= top * 2; k++) {
+    float ang = A0 + (float)(A1 - A0) * k / (top * 2);
+    int x0, y0, x1, y1;
+    bool major = (k % 2) == 0;
+    polar(ang, R_IN - 1, x0, y0);
+    polar(ang, R_IN - (major ? 8 : 4), x1, y1);
+    bool red = (float)k / (top * 2) >= RED_FROM - 0.001f;
+    uint16_t c = red ? K_RED : (major ? K_WHITE : K_DIM);
+    tft.drawLine(x0, y0, x1, y1, c);
+    if (major) { tft.drawLine(x0 + 1, y0, x1 + 1, y1, c); }
+  }
+  for (int k = 0; k <= top; k++) dialLabel(k);
+  // red stripes + unit under the number
+  for (int i = 0; i < 3; i++) tft.fillTriangle(CX - 46 + i * 6, CY + 44, CX - 42 + i * 6, CY + 36, CX - 39 + i * 6, CY + 36, K_RED);
+  for (int i = 0; i < 3; i++) tft.fillTriangle(CX - 42 + i * 6, CY + 44, CX - 39 + i * 6, CY + 36, CX - 38 + i * 6, CY + 44, K_RED);
+  text("x1000 RPM", CX + 10, CY + 41, MC_DATUM, K_WHITE, K_BG, F_S);
+}
+
+// ---------------------------------------------------------------- static parts
+static void drawHeader2() {
+  tft.setSwapBytes(true);
+  tft.pushImage(2, 0, BRAND_LOGO_W, BRAND_LOGO_H, brandLogo);
+  tft.setSwapBytes(false);
+}
+
+void gauge2Status() {
+  const char *s; uint16_t c;
+  switch (app.link) {
+    case LINK_DEMO:  s = "DEMO";   c = K_YEL; break;
+    case LINK_OK:    s = "ECU";    c = C_OK;  break;
+    case LINK_WAKING:s = "WAIT";   c = K_CYAN; break;
+    default:         s = "NO ECU"; c = K_RED; break;
+  }
+  pill(152, 5, 86, 20, c);
+  tft.fillTriangle(160, 10, 160, 20, 168, 15, c);
+  text(s, 204, 15, MC_DATUM, c, K_BG, F_S);
+  pill(244, 5, 72, 20, K_GLOW);
+  icBolt(253, 8, K_GLOW);
+  char v[12];
+  if (app.ecu.valid) snprintf(v, sizeof(v), "%.1fV", app.ecu.battV); else strcpy(v, "--.-V");
+  text(v, 287, 15, MC_DATUM, K_WHITE, K_BG, F_S);
+}
+
+static const char *tName[4] = {"BAT", "TPS", "MAP", "IAT"};
+static const char *tUnit[4] = {"V", "%", "kPa", "°C"};
+
+static void drawTile(int i) {
+  int x = 4 + i * 79;
+  cutPanel(x, TILE_Y, TILE_W, TILE_H, 6, K_GLOW, K_GLOW2, K_PANEL);
+  tft.drawFastHLine(x + 4, TILE_Y + 19, TILE_W - 8, K_GLOW2);
+  uint16_t ic = K_WHITE;
+  if (i == 0) icBattery(x + 6, TILE_Y + 4, ic);
+  else if (i == 1) icThrottle(x + 6, TILE_Y + 3, ic);
+  else if (i == 2) icEngine(x + 5, TILE_Y + 4, ic);
+  else icTherm(x + 5, TILE_Y + 1, ic, K_PANEL);
+  text(tName[i], x + 30, TILE_Y + 10, ML_DATUM, K_WHITE, K_PANEL, F_S);
+  text(tUnit[i], x + TILE_W - 5, TILE_Y + 40, MR_DATUM, K_DIM, K_PANEL, F_S);
+}
+
+void gauge2Full() {
+  tft.fillScreen(K_BG);
+  // racing stripes along the bottom edge
+  for (int i = 0; i < 5; i++) tft.fillTriangle(6 + i * 9, 239, 12 + i * 9, 233, 16 + i * 9, 233, K_RED);
+  for (int i = 0; i < 5; i++) tft.fillTriangle(6 + i * 9, 239, 16 + i * 9, 233, 10 + i * 9, 239, K_RED);
+  tft.fillRect(60, 235, 120, 2, K_GLOW);
+  tft.fillTriangle(180, 235, 186, 235, 184, 237, K_GLOW);
+  tft.fillRect(190, 235, 126, 2, K_RED);
+  // checker flag strip right of the dial
+  for (int r = 0; r < 3; r++)
+    for (int c = 0; c < 9; c++)
+      if ((r + c) & 1) tft.fillRect(262 + c * 6 - r * 3, 152 + r * 6, 5, 5, RGB(200, 205, 215));
+  tft.drawLine(244, 172, 316, 146, K_GLOW2);
+
+  drawDial();
+  drawHeader2();
+  gauge2Status();
+
+  // speed box (left)
+  cutPanel(6, 46, 70, 58, 14, K_GLOW, K_GLOW2, K_PANEL);
+  text("km/h", 38, 94, MC_DATUM, K_WHITE, K_PANEL, F_S);
+  // engine temperature box (right)
+  cutPanel(250, 46, 66, 92, 12, K_RED, K_RED2, K_PANEL);
+  text("เครื่อง", 283, 60, MC_DATUM, K_WHITE, K_PANEL, F_TH);
+  tft.drawFastHLine(256, 72, 54, K_RED2);
+  text("°C", 306, 90, MC_DATUM, K_WHITE, K_PANEL, F_S);
+  icTherm(274, 110, K_WHITE, K_PANEL);
+  // peak speed under the speed box
+  text("MAX", 8, 110, TL_DATUM, K_DIM, K_BG, F_S);
+  text("km/h", 8, 152, TL_DATUM, K_DIM, K_BG, F_S);
+  for (int i = 0; i < 4; i++) drawTile(i);
+}
+
+void gauge2Update() {
+  const EcuData &e = app.ecu;
+  bool ok = e.valid;
+  int lit = ok ? (int)((float)e.rpm * NSEG / (topK() * 1000) + 0.5f) : 0;
+  if (lit > NSEG) lit = NSEG;
+  if (lit2 < 0) lit2 = 0;
+  for (int i = lit; i < lit2; i++) drawSeg2(i, false);
+  for (int i = lit2; i < lit; i++) drawSeg2(i, true);
+  lit2 = lit;
+
+  char b[16];
+  if (ok) snprintf(b, sizeof(b), "%u", e.rpm); else strcpy(b, "----");
+  text(b, CX, CY + 6, MC_DATUM, ok ? K_WHITE : K_DIM, K_BG, F_TITLE, 96);
+  int top = topK();                                  // labels beside the number
+  for (int k = 0; k <= top; k++) {
+    float ang = A0 + (float)(A1 - A0) * k / top;
+    if (ang < 120 || ang > 240) dialLabel(k);
+  }
+
+  if (ok) snprintf(b, sizeof(b), "%d", e.speedKmh); else strcpy(b, "--");
+  text(b, 38, 70, MC_DATUM, K_WHITE, K_PANEL, F_XL, 60);
+  if (ok) snprintf(b, sizeof(b), "%d", e.ectC); else strcpy(b, "--");
+  text(b, 278, 90, MC_DATUM, ok && e.ectC > 105 ? K_RED : RGB(255, 70, 60), K_PANEL, F_MD, 44);
+  snprintf(b, sizeof(b), "%u", app.stats.peakSpeed);
+  text(b, 8, 138, ML_DATUM, K_CYAN, K_BG, F_MD, 52);
+
+  for (int i = 0; i < 4; i++) {
+    int x = 4 + i * 79;
+    if (!ok) strcpy(b, "--");
+    else if (i == 0) snprintf(b, sizeof(b), "%.1f", e.battV);
+    else if (i == 1) snprintf(b, sizeof(b), "%d", (int)e.tpsPct);
+    else if (i == 2) snprintf(b, sizeof(b), "%d", e.mapKpa);
+    else snprintf(b, sizeof(b), "%d", e.iatC);
+    uint16_t c = K_WHITE;
+    if (ok && i == 0 && (e.battV < 12.0f || e.battV > 15.0f)) c = K_RED;
+    int uw = textWidth(tUnit[i], F_S);
+    text(b, x + TILE_W - 8 - uw, TILE_Y + 36, MR_DATUM, c, K_PANEL, F_MD, TILE_W - 14 - uw);
+  }
+}
