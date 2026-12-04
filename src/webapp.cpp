@@ -339,6 +339,11 @@ static size_t logoBytes = 0;
 static bool logoToSd = false;
 
 static void apiLogoDone() {
+  if (!logoToSd && LittleFS.totalBytes() < LOGO_BYTES + 8192) {   // 128 KB LittleFS: no room
+    LittleFS.remove("/logo.tmp");
+    sendText(400, "ต้องใส่การ์ด SD ในเกจก่อน (โลโก้เก็บในการ์ด)");
+    return;
+  }
   bool ok = logoBytes == LOGO_BYTES;
   fs::FS &fs = logoToSd ? (fs::FS &)SD : (fs::FS &)LittleFS;
   const char *dst = logoToSd ? "/logo.raw" : LOGO_FILE;
