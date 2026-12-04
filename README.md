@@ -65,7 +65,8 @@
   ค่าเป็นค่าประมาณสำหรับเทียบบนรถคันเดียวกัน
 - **TUNE** แถบไฟล์ (เปิด BIN / XDF / จากเกจ /ecu /rom) · จอแนวนอนมีรายการด้านซ้าย ตารางด้านขวา · **+ เพิ่มรายการเอง** ใส่ตำแหน่งตาราง/ค่าเดียวเองได้โดยไม่ต้องมี XDF (ดูตัวอย่างค่าก่อนบันทึก) แล้ว **ส่งออก XDF** แบบ TunerPro ได้ (`tune2.js`)
   · **☰ เมนูจูน** แบบ TunerPro (`tune3.js`): ไฟล์เทียบ (Compare) · ย้อน/ทำซ้ำ · คูณ · เติมค่า · ปรับเรียบ · ใช้ค่าจากไฟล์เทียบ · คัดลอก/วางเป็นข้อความ · มุมมองค่าจริง/ดิบ/hex/ไฟล์เทียบ/ผลต่าง/% · กราฟ 2D/3D · Hex editor · ค้นหาความต่าง · Checksum (ผลรวม 8/16 bit แก้ที่ตำแหน่งที่ตั้งไว้ เช็กให้ตอนเซฟ)
-  · ฟังก์ชันกล่อง (`tune4.js`): DTC Management · Gear Compensation · Cranking Fuel · Voltage Compensation (หาจากชื่อใน XDF หรือเพิ่มเองจากแม่แบบ) · Map Compare (เทียบกับไฟล์เทียบ / ค่าเดิม / ตารางอื่นขนาดเท่ากัน) · Map Interpolation (แนวนอน แนวตั้ง 2 มิติ เติมจากขอบ ตามระยะแกนจริง)
+  · เมนูหลัก (`tune5.js`): **ECU File Manager** (Open/Save/Save As, Original Backup อัตโนมัติ, Modified BIN, Recent Files เก็บใน IndexedDB, File Compare, File Information + CRC32, ECU Definition จับคู่เมนูกับรายการ XDF เอง, ECU Read ผ่านเกจ / Write ยังปิด) · เมนู **A Fuel / B Ignition / C Engine / D Advanced** แสดงเฉพาะที่ XDF มีจริง (จับคู่จากชื่อ ไม่สร้างตารางเอง) · **Data Validation** ตรวจก่อนบันทึกทุกครั้ง · Copy/Paste Map · Highlight Changed Cells
+  · Map Compare / Interpolation (`tune4.js`): DTC Management · Gear Compensation · Cranking Fuel · Voltage Compensation (หาจากชื่อใน XDF หรือเพิ่มเองจากแม่แบบ) · Map Compare (เทียบกับไฟล์เทียบ / ค่าเดิม / ตารางอื่นขนาดเท่ากัน) · Map Interpolation (แนวนอน แนวตั้ง 2 มิติ เติมจากขอบ ตามระยะแกนจริง)
   ตัวแก้ BIN + XDF ตัวเดียวกับหน้าเกจ (`tune.js` คัดลอกจาก `web/index.html` ถ้าแก้ตัวจูนให้แก้ทั้งสองที่) เปิดไฟล์จากมือถือได้โดยไม่ต้องต่อเกจ
 
 ## GPS (v0.16)

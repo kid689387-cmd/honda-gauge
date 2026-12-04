@@ -118,6 +118,11 @@ table.map td.d::before{content:"";position:absolute;left:0;top:0;border:5px soli
 .hx span.c{background:#1c4a2d;color:#7dffb0}.hx span.d{color:#ff9a2a;font-weight:700}.hx span.h{outline:1px solid var(--pink)}
 table.raw td.up{background:#4a1620;color:#ffb3bd}table.raw td.dn{background:#12304d;color:#a8d8ff}
 .fx{border-left:3px solid var(--neon);padding:2px 0 2px 10px;margin:8px 0;color:var(--tx);font-size:14px}
+table.map.hlc td.c{border:2px solid #38e07b}
+#eCats button{color:var(--neon)}#eCats button small{color:var(--dim);margin-left:4px}
+.vr{display:flex;gap:8px;padding:7px 2px;border-bottom:1px solid var(--p2);font-size:14px}.vr i{font-style:normal;width:20px;flex:none}
+.vr.x i{color:var(--bad)}.vr.w i{color:var(--warn)}.vr.ok i{color:var(--ok)}.vr.i i{color:var(--dim)}.vr[data-o]{cursor:pointer}.vr[data-o] span{text-decoration:underline dotted}
+.prog{height:8px;background:var(--p2);margin:8px 0}.prog i{display:block;height:100%;width:0;background:var(--neon)}
 textarea{width:100%;background:#070c16;color:var(--tx);border:1px solid var(--ln);font:13px ui-monospace,monospace;padding:8px}
 /* ---- tuner (same classes as the gauge page) ---- */
 .tbar{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
@@ -207,18 +212,19 @@ table.map td.live{box-shadow:0 0 0 3px #fff inset}
    <div class="row"><select id="tXdfSd"><option value="">— จากการ์ดในเกจ /ecu —</option></select><button class="g" id="tXdfSdB">เปิด</button></div>
    <div class="msg" id="tXdfM"></div>
    <button id="tGo" disabled>เริ่มจูน</button><button class="g" id="tSdB">📁 เลือกจากเกจ (/ecu · /rom)</button>
-   <div class="msg">ไม่มี XDF ก็เริ่มได้ แล้วกด "+ เพิ่มรายการเอง" ใส่ตำแหน่งตารางเอง</div>
+   <div class="msg">เมนู Fuel / Ignition / Engine / Advanced จะแสดงเฉพาะที่ XDF ของกล่องรุ่นนั้นมีจริง · ไม่มี XDF ก็เปิดดู Hex / เทียบไฟล์ได้</div>
   </div>
   <div class="card warn"><h3>สำคัญ</h3><div class="msg" style="color:var(--tx)">แก้ไขได้เฉพาะไฟล์ ยังเขียนลงกล่องไม่ได้ · ยังไม่ได้แก้ checksum ของไฟล์ ถ้ากล่องรุ่นนั้นต้องใช้ checksum ต้องแก้ด้วยโปรแกรมอื่นก่อนแฟลช · เก็บไฟล์ต้นฉบับไว้เสมอ</div></div>
  </div>
  <div id="tEd" style="display:none">
   <div class="tbar fbar">
-   <button class="g" id="eBin">เปิด BIN</button><button class="g" id="eXdf">เปิด XDF</button><button class="g" id="eSd">จากเกจ</button>
-   <button class="g" id="eAdd" style="color:var(--ok)">+ เพิ่มรายการเอง</button><button class="g" id="eExp">ส่งออก XDF</button><button id="eMenu">☰ เมนูจูน</button><input type="file" id="tCmpF" hidden>
+   <button class="g" id="eBin">เปิด BIN</button><button class="g" id="eXdf">เปิด XDF</button><button class="g" id="eSd">จากเกจ</button><button class="g" id="eSave">💾 Save</button>
+   <span id="eCats"></span><button id="eMenu">☰ เมนู</button>
+   <button id="eAdd" hidden></button><button id="eExp" hidden></button><input type="file" id="tCmpF" hidden>
    <span class="fn" id="eFiles"></span>
   </div>
   <div class="tsplit">
-  <aside id="tSide"><input type="search" id="sQ" placeholder="ค้นหารายการ..."><div id="sL"></div></aside>
+  <aside id="tSide"><select id="sCat"><option value="">ทุกหมวด</option></select><input type="search" id="sQ" placeholder="ค้นหารายการ..."><div id="sL"></div></aside>
   <div id="tMainP">
   <div class="tbar">
    <button class="g" id="tClose">‹</button>
@@ -314,5 +320,6 @@ table.map td.live{box-shadow:0 0 0 3px #fff inset}
 <script src="tune2.js"></script>
 <script src="tune3.js"></script>
 <script src="tune4.js"></script>
+<script src="tune5.js"></script>
 <script>startApp()</script>
 </body></html>

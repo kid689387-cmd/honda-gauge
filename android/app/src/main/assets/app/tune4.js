@@ -1,38 +1,5 @@
-// ECU function menus for the tune editor:
-//  DTC Management, Gear Compensation, Cranking Fuel, Voltage Compensation
-//  (find the matching parameters in the XDF by name, or add them by hand from a template),
-//  Map Compare (against the compare bin, the original, or another table of the same size)
+// Map Compare (against the compare bin, the original, or another table of the same size)
 //  and Map Interpolation (axis-aware row / column / 2D / fill from edges).
-var FN={
- dtc:{t:'DTC Management · จัดการรหัสข้อผิดพลาด',re:/dtc|fault|error|\bmil\b|diag|malfunction|check ?engine|รหัส|ผิดพลาด|เสีย/i,
-  info:'ปิด/เปิดการตรวจจับรหัสเสียแต่ละตัวในกล่อง (มักเป็น FLAG ใน XDF) และอ่าน/ล้างรหัสจากกล่องผ่านเกจ · ปิด DTC แค่ซ่อนอาการ ไม่ได้แก้ปัญหา ใช้เมื่อถอดอุปกรณ์นั้นออกจริง เช่น ถอดเซนเซอร์ O2 แล้วใส่ wideband',
-  pre:{k:'const',title:'DTC เปิด/ปิด (เพิ่มเอง)',bits:8,eq:'X',dec:0,units:''}},
- gear:{t:'Gear Compensation · ค่าชดเชยตามเกียร์',re:/gear|เกียร์|neutral|\bN\b|\b1\s*-\s*[3-6]\b/i,
-  info:'กล่องบางรุ่นมีตารางน้ำมัน/องศาไฟแยกตามเกียร์ (เช่น เกียร์ 1-4 กับเกียร์ว่าง) หรือค่าชดเชยเป็น % ต่อเกียร์ · แก้ทีละเกียร์แล้วเทียบด้วย Map Compare',
-  pre:{k:'table',title:'ชดเชยตามเกียร์ (เพิ่มเอง)',rows:5,cols:1,bits:8,eq:'X',dec:0,units:'%',xs:'0',ys:'0,1,2,3,4'}},
- crank:{t:'Cranking Fuel · น้ำมันขณะสตาร์ต',re:/crank|start|prime|สตาร์|ติดเครื่อง|after ?start|warm/i,
-  info:'น้ำมันช่วงสตาร์ตและหลังติดเครื่อง มักเป็นตาราง 1 มิติตามอุณหภูมิเครื่อง (ECT) · สตาร์ตติดยากตอนเย็น = เพิ่มช่องอุณหภูมิต่ำ · ติดแล้วดับหรือควันดำ = ลด',
-  pre:{k:'table',title:'น้ำมันขณะสตาร์ต (เพิ่มเอง)',rows:1,cols:8,bits:8,eq:'X',dec:0,units:'',xs:'-10,0,10,20,40,60,80,100',ys:'0'}},
- volt:{t:'Voltage Compensation · ชดเชยแรงดันไฟ',re:/volt|batt|dead ?time|invalid|lag|แรงดัน|แบต/i,
-  info:'เวลาเปิดหัวฉีดที่เพิ่มตามแรงดันแบต (dead time) ไฟต่ำหัวฉีดเปิดช้า กล่องจึงต้องฉีดนานขึ้น · เปลี่ยนหัวฉีดหรือแบตแล้วอาการเดินเบาไม่นิ่งค่อยแก้ส่วนนี้',
-  pre:{k:'table',title:'ชดเชยแรงดันไฟ (เพิ่มเอง)',rows:1,cols:9,bits:8,eq:'X',dec:0,units:'',xs:'8,9,10,11,12,13,14,15,16',ys:'0'}}};
-function fnFind(re){var X=T.xdf,r=[];if(!X)return r;X.objs.forEach(function(o,i){var cat=o.cats.map(function(c){return X.cats[c]||''}).join(' ');if(re.test(o.title+' '+(o.desc||'')+' '+cat))r.push(i)});return r}
-function fnSheet(k){var F=FN[k],ids=fnFind(F.re),h='<div class="fx">'+esc(F.info)+'</div>';
- if(k=='dtc')h+='<div class="mg"><b>รหัสในกล่องตอนนี้ (ผ่านเกจ)</b><button class="g" id="fdR">อ่านรหัส</button><button class="g" id="fdP">รหัสในอดีต</button><button class="r" id="fdC">ล้างรหัส</button><div class="codes" id="fdL"></div><div class="msg" id="fdM"></div></div>';
- h+='<div class="mg"><b>พบใน XDF ('+ids.length+')</b>'+(ids.length?ids.map(function(i){var o=T.xdf.objs[i],sub=o.k=='table'?o.cols+'×'+o.rows:o.k=='flag'?((rdRaw(T.bin,o.e.addr,o.e)&o.mask)?'เปิด':'ปิด'):KN[o.k];
-   return '<div class="it" data-o="'+i+'"><span class="ic">'+KI[o.k]+'</span><span class="t">'+esc(o.title)+'<small>'+sub+'</small></span>'+(o.k=='flag'?'<button class="'+((rdRaw(T.bin,o.e.addr,o.e)&o.mask)?'on':'g')+'" data-fl="'+i+'" style="margin:0;padding:6px 10px">'+((rdRaw(T.bin,o.e.addr,o.e)&o.mask)?'ON':'OFF')+'</button>':'')+'</div>'}).join('')
-   :'<div class="msg">ไม่พบรายการที่ชื่อเกี่ยวข้อง'+(T.xdf&&T.xdf.objs.length?'':' (ยังไม่มี XDF)')+' · ถ้ารู้ตำแหน่งในรอม เพิ่มเองได้</div>')+'</div>';
- h+='<button id="fAdd" style="color:var(--ok)" class="g">+ เพิ่ม '+esc(F.t.split(' · ')[1])+' เอง (แม่แบบ)</button>';
- iOpen(F.t,h);
- $('iB').onclick=function(e){var fl=e.target.closest('[data-fl]');if(fl){var o=T.xdf.objs[+fl.dataset.fl];T.undo.push({lo:o.e.addr,d:T.bin.slice(o.e.addr,o.e.addr+o.e.bits/8)});T.redo=[];
-   wrRaw(T.bin,o.e.addr,Object.assign({},o.e,{signed:false}),rdRaw(T.bin,o.e.addr,o.e)^o.mask);fnSheet(k);return}
-  var it=e.target.closest('.it[data-o]');if(it){iClose();openObj(+it.dataset.o)}};
- $('fAdd').onclick=function(){iClose();custForm(-1,F.pre)};
- if(k=='dtc'){var rd=function(p){$('fdM').textContent='กำลังอ่าน...';$('fdL').innerHTML='';fetch('/api/dtc?past='+p).then(function(r){return r.ok?r.json():r.text().then(function(t){throw t})}).then(function(j){
-   $('fdL').innerHTML=j.codes.map(function(c){return '<span>'+esc(c)+'</span>'}).join('');$('fdM').textContent=j.n<0?'อ่านไม่ได้: '+j.msg:j.n?'พบ '+j.n+' รหัส':'ไม่มีรหัสเสีย'}).catch(function(e){$('fdM').textContent=typeof e=='string'?e:'ยังไม่ได้ต่อเกจ'})};
-  $('fdR').onclick=function(){rd(0)};$('fdP').onclick=function(){rd(1)};
-  $('fdC').onclick=function(){if(confirm('ล้างรหัสเสียในกล่อง ECU?'))post('/api/dtc/clear').then(function(t){$('fdM').textContent=t;$('fdL').innerHTML='';hist('ล้างรหัสปัญหา: '+t)})}}}
-
 // ---- Map Compare
 function mapCompare(){var o=T.cur;if(!o||o.k!='table'){alert('เปิดตารางก่อน');return}
  var src=[];if(T.cmp)src.push(['cmp','ไฟล์เทียบ: '+T.cmpName]);src.push(['orig','ค่าเดิมของไฟล์นี้']);
@@ -69,11 +36,3 @@ function interpSheet(){var o=T.cur;if(!o||o.k!='table'){alert('เปิดต�
   '<div class="mg"><button data-im="h">↔ แนวนอน (ตามแกน X)</button><button data-im="v">↕ แนวตั้ง (ตามแกน Y)</button><button data-im="2d">◰ 2 มิติ จาก 4 มุม</button><button data-im="edge">▣ เติมด้านในจากขอบ 4 ด้าน</button><button class="g" data-im="sm">ปรับให้เรียบ</button></div>');
  $('iB').onclick=function(e){var b=e.target.closest('[data-im]');if(!b)return;iClose();if(b.dataset.im=='sm')opSmooth();else interpMode(b.dataset.im)}}
 
-// ---- add to the tune menu
-var _tmenu4=tmenu;
-tmenu=function(){_tmenu4();var t=T.cur&&T.cur.k=='table';
- $('tmB').insertAdjacentHTML('beforeend','<div class="mg"><b>ฟังก์ชันกล่อง</b><button class="g" data-f="dtc">DTC Management</button><button class="g" data-f="gear">Gear Compensation</button><button class="g" data-f="crank">Cranking Fuel</button><button class="g" data-f="volt">Voltage Compensation</button>'+
-  '<button class="g" data-f="cmpm"'+(t?'':' disabled')+'>Map Compare</button><button class="g" data-f="intp"'+(t?'':' disabled')+'>Map Interpolation</button></div>')};
-$('eMenu').onclick=tmenu;
-$('tmB').addEventListener('click',function(e){var b=e.target.closest('[data-f]');if(!b||b.disabled)return;$('tmM').classList.remove('on');var f=b.dataset.f;
- if(f=='cmpm')mapCompare();else if(f=='intp')interpSheet();else fnSheet(f)});
