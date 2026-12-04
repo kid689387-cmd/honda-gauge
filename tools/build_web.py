@@ -12,6 +12,12 @@ except NameError:
 src = os.path.join(ROOT, "web", "index.html")
 dst = os.path.join(ROOT, "src", "webapp_page.h")
 html = open(src, "rb").read()
+# header logo: assets/app_logo.webp embedded as a data URI (no extra request)
+import base64
+logo = os.path.join(ROOT, "assets", "app_logo.webp")
+if os.path.exists(logo):
+    uri = "data:image/webp;base64," + base64.b64encode(open(logo, "rb").read()).decode()
+    html = html.replace(b"{{APP_LOGO}}", uri.encode())
 gz = gzip.compress(html, compresslevel=9, mtime=0)
 lines = []
 for i in range(0, len(gz), 24):

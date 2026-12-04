@@ -12,6 +12,7 @@
 body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,sans-serif;padding-bottom:76px}
 header{position:sticky;top:0;z-index:5;background:#0e1725;border-bottom:1px solid var(--ln);padding:8px 12px;display:flex;align-items:center;gap:8px}
 header b{font-size:16px;white-space:nowrap}
+header .logo{height:46px;width:auto;display:block;margin:-4px 0}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--bad);display:inline-block;flex:none}
 .dot.ok{background:var(--ok)}.dot.demo{background:var(--warn)}
 #st{flex:1;font-size:12px;color:var(--dim);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -98,7 +99,7 @@ table.afr td{min-width:36px;height:24px;border:1px solid #1c2230;text-align:cent
 table.afr td.live{box-shadow:0 0 0 2px #fff inset}
 .legend{height:8px;width:160px;border-radius:4px;background:linear-gradient(90deg,#e8484e,#f0b43c,#4cc76a,#3cc8c0,#5c6cf0);display:inline-block;vertical-align:middle}
 </style></head><body>
-<header><span class="dot" id="dot"></span><b>อู่ช่างวัตร ฟรีดอม</b><div id="st">กำลังเชื่อมต่อ...</div></header>
+<header><span class="dot" id="dot"></span><img class="logo" src="{{APP_LOGO}}" alt="WATshop"><div id="st">กำลังเชื่อมต่อ...</div></header>
 <main id="main">
 <div class="chips" id="anaBar" style="margin:0 0 10px"><button data-sub="live">เกจ / ดาต้าสด</button><button data-sub="afr">AFR LOG</button><button data-sub="rec">อัดไฟล์</button></div>
 <div id="moreBar" style="margin:0 0 8px"><button class="g" style="padding:6px 12px" onclick="showTab('more')">‹ เพิ่มเติม</button></div>
