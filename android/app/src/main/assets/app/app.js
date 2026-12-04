@@ -33,10 +33,14 @@ window.appBack=function(){var m=modalOpen();if(m){m.classList.remove('on');retur
 var LN={ok:'ต่อ ECU แล้ว',demo:'โหมดสาธิต',waking:'กำลังปลุก ECU',none:'ไม่พบ ECU'};
 var aCfg=Object.assign({src:'wb',a0:10,a5:20,div:1.5},ls('afrCfg')||{});   // set on the gauge page (AFR LOG)
 function wbAfr(j){if(j.wb==null)return null;var v=j.wb/1000*aCfg.div;if(v<0.05)return null;return aCfg.a0+(aCfg.a5-aCfg.a0)*v/5}
+// The gauge answers web requests in the same loop that reads the ECU and draws
+// its screen, so every request costs it time. Ask only as often as the page needs.
+function pollMs(){if(document.hidden)return 2000;if(dy.st==2)return 50;if(dy.st==1)return 100;
+ return tab=='dash'?220:tab=='dyno'?300:(window.T&&T.live&&T.cur&&T.cur.k=='table'&&$('tEd').style.display!='none')?400:1000}
 function poll(){var ctl=window.AbortController?new AbortController():null,to=setTimeout(function(){if(ctl)ctl.abort()},2500);
  fetch('/api/live',{cache:'no-store',signal:ctl?ctl.signal:undefined}).then(function(r){return r.json()}).then(onLive)
  .catch(function(){fails++;if(fails>1)offline()})
- .finally(function(){clearTimeout(to);var fast=dy.st==1||dy.st==2;setTimeout(poll,fast?25:document.hidden?1500:tab=='tune'?400:120)})}
+ .finally(function(){clearTimeout(to);setTimeout(poll,pollMs())})}
 function offline(){last=null;$('dot').className='dot';
  var n=A&&A.net?A.net():'';
  $('st').textContent=n=='connecting'?'กำลังต่อ WiFi เกจ...':n=='fail'?'ไม่ได้ต่อเกจ · แตะ ☰':'ขาดการเชื่อมต่อเกจ';
