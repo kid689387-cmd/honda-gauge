@@ -361,12 +361,7 @@ void menu2TileRect(int i, int &x, int &y, int &w, int &h) {
 
 void menu2Frame() {
   tft.fillScreen(K_BG);
-  // header: logo, neon line with a slanted step, status pills
-  tft.drawLine(126, 33, 140, 31, K_GLOW);
-  tft.drawFastHLine(140, 31, 180, K_GLOW);
-  tft.drawFastHLine(140, 32, 180, K_GLOW2);
-  tft.drawFastHLine(0, 37, 118, K_RED2);
-  tft.fillRect(0, 36, 40, 2, K_RED);
+  // header: logo and status pills
   drawHeader2();
   gauge2Status();
   // bottom row
