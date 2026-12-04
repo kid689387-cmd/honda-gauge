@@ -290,6 +290,7 @@ table.afr td.live{box-shadow:0 0 0 2px #fff inset}
 <section class="tab" id="t-g">
  <div class="card"><h3>ข้อมูลเกจ</h3><div class="kv" id="info"></div></div>
  <div class="card"><h3>เปลี่ยนโลโก้ตอนเปิดเครื่อง</h3>
+  <div class="msg">โลโก้จะเก็บลงการ์ด SD ในเกจ (ไฟล์ /logo.raw) ถ้าไม่มีการ์ดจะเก็บในเครื่องแทน</div>
   <input type="file" id="img" accept="image/*"><br>
   <select id="fit"><option value="contain">พอดีจอ (เห็นทั้งรูป)</option><option value="cover">เต็มจอ (ตัดขอบ)</option></select>
   <input type="color" id="bg" value="#0b1119"> สีพื้นหลัง
@@ -471,6 +472,7 @@ $('fwB').onclick=function(){var f=$('fwF').files[0];if(!f){$('fwM').textContent=
 // ---- gauge info
 function info(){var j=last||{};var up=j.up||0;
  $('info').innerHTML='<b>เฟิร์มแวร์</b><span>'+esc(j.fw||'-')+'</span><b>รุ่นรถ</b><span>'+esc(j.model||'ยังไม่เลือก')+'</span><b>รหัสกล่อง</b><span>'+esc(j.id||'ยังไม่ได้อ่าน')+'</span>'+
+ '<b>พื้นที่เฟิร์มแวร์</b><span>'+(j.appKB?j.fwKB+' / '+j.appKB+' KB (ว่าง '+(j.appKB-j.fwKB)+' KB)'+(j.appKB<1500?' <span style="color:var(--warn)">· ยังเป็นตารางเก่า ต้องแฟลช -full.bin ผ่าน USB หนึ่งครั้ง</span>':' <span style="color:var(--ok)">✓ ตารางใหม่</span>'):'-')+'</span>'+
  '<b>การ์ด SD</b><span>'+(j.sd?j.sdMB+' MB':'ไม่พบ')+'</span><b>โลโก้</b><span>'+(j.logo?'มีแล้ว':'ยังไม่มี')+'</span><b>ขา IO35</b><span>'+(j.wb!=null?(j.wb/1000).toFixed(2)+' V':'-')+'</span><b>เปิดมาแล้ว</b><span>'+Math.floor(up/3600)+' ชม. '+Math.floor(up%3600/60)+' นาที</span>'}
 // ---- logo (resized on the phone to 320x240 RGB565)
 var cv=$('cv'),cx=cv.getContext('2d'),im=null;

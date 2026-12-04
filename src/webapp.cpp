@@ -14,6 +14,7 @@
 #include "app.h"
 #include "models.h"
 #include "webapp_page.h"
+#include <esp_ota_ops.h>
 
 #define AP_SSID "HondaGauge"
 #define AP_PASS "12345678"
@@ -127,6 +128,15 @@ static void apiLive() {
   o += ",\"msg\":"; jstr(o, app.romMsg);
   o += "},\"logo\":"; o += app.hasLogo ? "true" : "false";
   o += ",\"wb\":"; o += app.wbMv;          // IO35 pin voltage in mV (wideband input)
+  static uint32_t appSlot = 0, fsSize = 0;          // flash layout, read once
+  if (!appSlot) {
+    const esp_partition_t *p = esp_ota_get_running_partition();
+    appSlot = p ? p->size : 0;
+    fsSize = LittleFS.totalBytes();
+  }
+  o += ",\"appKB\":"; o += appSlot / 1024;
+  o += ",\"fwKB\":"; o += ESP.getSketchSize() / 1024;
+  o += ",\"fsKB\":"; o += fsSize / 1024;
   o += ",\"up\":"; o += millis() / 1000;
   o += '}';
   server->sendHeader("Cache-Control", "no-store");
@@ -324,22 +334,33 @@ static void apiUpdateChunk() {
 static fs::File logoUpload;
 static size_t logoBytes = 0;
 
+// Boot logo goes to the SD card (/logo.raw) when a card is in; internal LittleFS
+// is only a fallback (it is small with the min_spiffs partition table).
+static bool logoToSd = false;
+
 static void apiLogoDone() {
   bool ok = logoBytes == LOGO_BYTES;
-  if (ok) { LittleFS.remove(LOGO_FILE); LittleFS.rename("/logo.tmp", LOGO_FILE); app.hasLogo = true; }
-  else LittleFS.remove("/logo.tmp");
-  sendText(ok ? 200 : 400, ok ? "บันทึกโลโก้แล้ว" : "ไฟล์ไม่ครบ ลองใหม่");
+  fs::FS &fs = logoToSd ? (fs::FS &)SD : (fs::FS &)LittleFS;
+  const char *dst = logoToSd ? "/logo.raw" : LOGO_FILE;
+  if (ok) { fs.remove(dst); fs.rename("/logo.tmp", dst); app.hasLogo = true; }
+  else fs.remove("/logo.tmp");
+  sendText(ok ? 200 : 400, !ok ? "ไฟล์ไม่ครบ ลองใหม่" : logoToSd ? "บันทึกโลโก้ลงการ์ด SD แล้ว" : "บันทึกโลโก้แล้ว (ในเครื่อง ไม่มีการ์ด)");
 }
 
 static void apiLogoChunk() {
   HTTPUpload &up = server->upload();
-  if (up.status == UPLOAD_FILE_START) { logoBytes = 0; logoUpload = LittleFS.open("/logo.tmp", "w"); }
+  if (up.status == UPLOAD_FILE_START) {
+    logoBytes = 0;
+    logoToSd = app.sdReady;
+    logoUpload = logoToSd ? SD.open("/logo.tmp", FILE_WRITE) : LittleFS.open("/logo.tmp", "w");
+  }
   else if (up.status == UPLOAD_FILE_WRITE && logoUpload) logoBytes += logoUpload.write(up.buf, up.currentSize);
   else if ((up.status == UPLOAD_FILE_END || up.status == UPLOAD_FILE_ABORTED) && logoUpload) logoUpload.close();
 }
 
 static void apiLogoDelete() {
   LittleFS.remove(LOGO_FILE);
+  if (app.sdReady) SD.remove("/logo.raw");
   app.hasLogo = false;
   sendText(200, "ลบโลโก้แล้ว");
 }
