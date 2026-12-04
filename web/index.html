@@ -437,7 +437,10 @@ $('phB').onclick=function(){if(rec){recData=rec;rec=null;this.textContent='à¹€à¸
 function stamp(){var d=new Date(),z=function(n){return('0'+n).slice(-2)};return d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'_'+z(d.getHours())+z(d.getMinutes())}
 $('phD').onclick=function(){if(!recData)return;var csv='ms,'+P.map(function(p){return p[0]}).join(',')+'\n'+recData.map(function(r){return r.join(',')}).join('\n');
  save(new Blob([csv],{type:'text/csv'}),'phone_'+stamp()+'.csv')};
-function save(blob,name){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},2000)}
+function save(blob,name){
+ if(window.Android&&window.Android.saveFile){var r=new FileReader();   // inside the WATshop app: hand the file to Android
+  r.onload=function(){window.Android.saveFile(name,blob.type||'application/octet-stream',String(r.result).split(',')[1]||'')};r.readAsDataURL(blob);return}
+ var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},2000)}
 // ---- file lists
 function kb(n){return n>=1048576?(n/1048576).toFixed(1)+' MB':n>=1024?(n/1024).toFixed(1)+' KB':n+' B'}
 function listFiles(d){return fetch('/api/files?d='+d,{cache:'no-store'}).then(function(r){return r.json()})}

@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 #define BRAND_NAME "อู่ช่างวัตร ฟรีดอม"
-#define FW_VERSION "0.15.1"
+#define FW_VERSION "0.15.2"
 
 #ifndef PANEL_NAME
 #define PANEL_NAME "SIM"

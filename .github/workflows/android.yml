@@ -1,0 +1,59 @@
+name: Build Android app
+
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", ".github/workflows/android.yml", "tools/apk_key.py"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Make signing key (from the APK_SIGN_SEED secret, never stored in the repo)
+        env:
+          APK_SIGN_SEED: ${{ secrets.APK_SIGN_SEED }}
+        run: |
+          pip install --quiet cryptography
+          python3 tools/apk_key.py "$RUNNER_TEMP/release.p12"
+
+      - name: Build signed APK
+        env:
+          APK_KEYSTORE: ${{ runner.temp }}/release.p12
+        run: |
+          set -o pipefail
+          gradle -p android assembleRelease --no-daemon 2>&1 | tee build.log
+
+      - name: Publish as release "apk"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk out/WATshop-Gauge.apk
+          gh release delete apk --yes --cleanup-tag || true
+          gh release create apk out/WATshop-Gauge.apk --title "WATshop Gauge app #${{ github.run_number }}" \
+            --notes "Android app for the gauge. Download WATshop-Gauge.apk on the phone and install it (allow installing from Chrome)."
+
+      # GitHub keeps job logs private; publish the build log so a failure can be read
+      - name: Publish build log on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete apk-log --yes --cleanup-tag || true
+          tail -c 200000 build.log > apk-build.log || echo "no log" > apk-build.log
+          gh release create apk-log apk-build.log --prerelease --title "APK build log #${{ github.run_number }}" --notes "Build failed; log attached."
