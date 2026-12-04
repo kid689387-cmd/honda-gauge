@@ -7,8 +7,9 @@ android {
         applicationId 'com.watshop.gauge'
         minSdk 24
         targetSdk 34
-        versionCode (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
-        versionName '1.0.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
+        def run = System.getenv('GITHUB_RUN_NUMBER') ?: '1'
+        versionCode = run.toInteger()
+        versionName = '1.0.' + run
     }
     // The signing key is made during the GitHub build by tools/apk_key.py
     // (from the APK_SIGN_SEED secret); it is never stored in the repo.
