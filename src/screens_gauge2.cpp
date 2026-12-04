@@ -228,11 +228,12 @@ void gauge2Full() {
   cutPanel(6, 46, 70, 58, 14, K_GLOW, K_GLOW2, K_PANEL);
   text("km/h", 38, 94, MC_DATUM, K_WHITE, K_PANEL, F_S);
   // engine temperature box (right)
-  cutPanel(250, 46, 66, 92, 12, K_RED, K_RED2, K_PANEL);
-  text("เครื่อง", 283, 60, MC_DATUM, K_WHITE, K_PANEL, F_TH);
-  tft.drawFastHLine(256, 72, 54, K_RED2);
-  text("°C", 306, 90, MC_DATUM, K_WHITE, K_PANEL, F_S);
-  icTherm(274, 110, K_WHITE, K_PANEL);
+  // starts at x 258 so it clears the dial's outer ring (CX + R_OUT + 8 = 252)
+  cutPanel(258, 46, 58, 92, 10, K_RED, K_RED2, K_PANEL);
+  text("เครื่อง", 287, 60, MC_DATUM, K_WHITE, K_PANEL, F_TH);
+  tft.drawFastHLine(263, 72, 48, K_RED2);
+  text("°C", 308, 90, MC_DATUM, K_WHITE, K_PANEL, F_S);
+  icTherm(279, 110, K_WHITE, K_PANEL);
   // peak speed under the speed box
   text("MAX", 8, 110, TL_DATUM, K_DIM, K_BG, F_S);
   text("km/h", 8, 152, TL_DATUM, K_DIM, K_BG, F_S);
@@ -273,7 +274,7 @@ void gauge2Update() {
     text(b, 39, 69, MC_DATUM, K_WHITE, K_PANEL, strlen(b) >= 3 ? F_TITLE : F_XL);
   }
   if (ok) snprintf(b, sizeof(b), "%d", e.ectC); else strcpy(b, "--");
-  text(b, 278, 90, MC_DATUM, ok && e.ectC > 105 ? K_RED : RGB(255, 70, 60), K_PANEL, F_MD, 44);
+  text(b, 283, 90, MC_DATUM, ok && e.ectC > 105 ? K_RED : RGB(255, 70, 60), K_PANEL, F_MD, 38);
   snprintf(b, sizeof(b), "%u", app.stats.peakSpeed);
   text(b, 8, 138, ML_DATUM, K_CYAN, K_BG, F_MD, 52);
 

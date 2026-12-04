@@ -57,6 +57,8 @@ int main() {
   uiUpdate(); save("01b_gauge_update");
   e.speedKmh = 188; uiUpdate(); save("01c_speed3");          // 3 digits must fit the box
   e.speedKmh = 69;  uiUpdate(); save("01d_speed_back");      // and leave nothing behind
+  e.ectC = 112; uiUpdate(); save("01e_ect_hot");
+  e.ectC = 86;
   e.rpm = 4450; e.speedKmh = 52; e.ectC = 86; e.battV = 13.8f; e.tpsPct = 38; e.mapKpa = 62; e.iatC = 34;
   shot(SCR_MENU, "02_menu");
   shot(SCR_ALL, "03_all");
