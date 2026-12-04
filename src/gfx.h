@@ -30,6 +30,7 @@ enum Font { F_TH, F_THB, F_XL, F_MD, F_M, F_S, F_GLCD, F_TITLE };   // F_XL/F_MD
 int  text(const char *s, int x, int y, uint8_t datum, uint16_t fg, uint16_t bg, Font f, int pad = 0);
 int  textWidth(const char *s, Font f);
 
+void headerLogo(uint16_t col);   // title bar with the shop logo sticker
 void header(const char *title, uint16_t col);
 void drawStatus();
 void panel(int x, int y, int w, int h, uint16_t accent);

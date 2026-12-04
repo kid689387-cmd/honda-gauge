@@ -32,6 +32,8 @@ public:
     drawPixel(x, y, (ch(11, 31) << 11) | (ch(5, 63) << 5) | ch(0, 31));
   }
   void fillScreen(uint16_t c) { for (auto &p : fb) p = c; }
+  void setSwapBytes(bool) {}
+  void pushImage(int x, int y, int w, int h, const uint16_t *d) { for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) drawPixel(x + i, y + j, d[j * w + i]); }
   void fillRect(int x, int y, int w, int h, uint16_t c) { for (int j = y; j < y + h; j++) for (int i = x; i < x + w; i++) drawPixel(i, j, c); }
   void drawFastHLine(int x, int y, int w, uint16_t c) { fillRect(x, y, w, 1, c); }
   void drawFastVLine(int x, int y, int h, uint16_t c) { fillRect(x, y, 1, h, c); }

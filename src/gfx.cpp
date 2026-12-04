@@ -1,4 +1,5 @@
 #include "gfx.h"
+#include "brand_logo.h"
 #include "app.h"
 #include "thai_shape.h"
 #include "font_thai.h"
@@ -84,6 +85,17 @@ void header(const char *title, uint16_t col) {
   }
   tft.drawFastHLine(0, 24, 320, col);
   tft.drawFastHLine(0, 25, 320, C_BG);
+  drawStatus();
+}
+
+// Title bar with the shop's logo sticker (src/brand_logo.h) instead of the text
+// tab. The sticker is taller than the bar and overlaps the line like a decal.
+void headerLogo(uint16_t col) {
+  tft.fillRect(0, 0, 320, 26, C_BG);
+  tft.drawFastHLine(0, 24, 320, col);
+  tft.setSwapBytes(true);
+  tft.pushImage(0, 0, BRAND_LOGO_W, BRAND_LOGO_H, brandLogo);
+  tft.setSwapBytes(false);
   drawStatus();
 }
 

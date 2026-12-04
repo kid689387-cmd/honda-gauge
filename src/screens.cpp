@@ -52,7 +52,7 @@ static const char *tileName[] = {"BAT V", "TPS %", "MAP kPa", "IAT °C"};
 
 static void drawGaugeFull() {
   tft.fillScreen(C_BG);
-  header(BRAND_NAME, C_ACCENT);
+  headerLogo(C_ACCENT);
   // thin outer ring
   tft.drawArc(G_CX, G_CY, G_R + 4, G_R + 3, G_A0, G_A1, C_LINE, C_BG, true);
   gLit = -1;
@@ -61,7 +61,6 @@ static void drawGaugeFull() {
   for (int k = 1; k < top; k++) drawScaleLabel(k);
   text("x1000 RPM", G_CX, G_CY + 37, MC_DATUM, C_DIM, C_BG, F_S);
   // speed (left) and engine temp (right)
-  text("ความเร็ว", 6, 30, TL_DATUM, C_WARN, C_BG, F_TH);
   text("km/h", 6, 80, TL_DATUM, C_DIM, C_BG, F_S);
   text("เครื่อง", 314, 30, TR_DATUM, C_WARN, C_BG, F_TH);
   text("°C", 314, 80, TR_DATUM, C_DIM, C_BG, F_S);
