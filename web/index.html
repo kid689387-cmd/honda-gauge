@@ -631,17 +631,23 @@ function tblVals(o,b){var z=o.ax.z,r=[];for(var i=0;i<o.rows;i++)for(var k=0;k<o
 function fileList(){listFiles('ecu').then(function(j){var b='<option value="">— จากการ์ด /ecu —</option>',x=b;
  (j.files||[]).forEach(function(f){var o='<option value="'+esc(f.path)+'">'+esc(f.name)+' ('+kb(f.size)+')</option>';if(/\.xdf$|\.xml$/i.test(f.name))x+=o;else b+=o});
  $('tBinSd').innerHTML=b;$('tXdfSd').innerHTML=x}).catch(function(){})}
-function setBin(buf,name){T.bin=new Uint8Array(buf);T.orig=new Uint8Array(buf.slice(0));T.binName=name;T.undo=[];$('tBinM').textContent='✓ '+name+' ('+kb(T.bin.length)+')';tuneReady()}
+// catch the usual mistakes before parsing: files in the wrong slot, locked (encrypted) XDFs
+function looksXml(buf){var b=new Uint8Array(buf.slice(0,2048)),t=new TextDecoder('latin1').decode(b).replace(/\x00/g,'');return /<\s*(\?xml|XDFFORMAT|!--)/i.test(t)}
+function xdfErr(buf,name){if(/\.bin$/i.test(name))return 'นี่คือไฟล์ .bin ให้ใส่ในช่องที่ 1';
+ if(!looksXml(buf))return 'ไฟล์นี้ถูกเข้ารหัส/ล็อกไว้ (ใช้ได้เฉพาะโปรแกรมของคนทำไฟล์) ไม่ใช่ XDF แบบ TunerPro ที่เปิดอ่านได้ · ต้องใช้ XDF ที่เปิดด้วยแอปอ่านข้อความแล้วเห็น <XDFFORMAT';return ''}
+function binErr(buf,name){if(/\.(xdf|xml)$/i.test(name)||looksXml(buf))return 'นี่คือไฟล์ XDF ให้ใส่ในช่องที่ 2 · ช่องนี้ต้องเป็นไฟล์กล่อง .bin';return ''}
+function setBin(buf,name){var er=binErr(buf,name);if(er){T.bin=null;$('tBinM').textContent='✗ '+er;tuneReady();return}T.bin=new Uint8Array(buf);T.orig=new Uint8Array(buf.slice(0));T.binName=name;T.undo=[];$('tBinM').textContent='✓ '+name+' ('+kb(T.bin.length)+')';tuneReady()}
 function setXdf(text,name){try{T.xdf=parseXdf(text);T.xdfName=name;
  var c={table:0,const:0,flag:0,patch:0};T.xdf.objs.forEach(function(o){c[o.k]++});
  $('tXdfM').textContent='✓ '+name+' · ตาราง '+c.table+' ค่าเดียว '+c.const+' FLAG '+c.flag+' แพตช์ '+c.patch;try{localStorage.setItem('xdfText',text);localStorage.setItem('xdfName',name)}catch(e){}}
  catch(e){T.xdf=null;$('tXdfM').textContent='✗ '+e}tuneReady()}
+function openXdf(b,name){var er=xdfErr(b,name);if(er){T.xdf=null;$('tXdfM').textContent='✗ '+er;tuneReady();return}setXdf(decodeXdf(b),name)}
 function tuneReady(){$('tGo').disabled=!(T.bin&&T.xdf)}
 function fetchSd(p,asText){return fetch('/api/dl?p='+encodeURIComponent(p)).then(function(r){if(!r.ok)throw 'โหลดไม่ได้';return asText?r.text():r.arrayBuffer()})}
 $('tBinSdB').onclick=function(){var p=$('tBinSd').value;if(!p)return;$('tBinM').textContent='กำลังโหลด...';fetchSd(p).then(function(b){setBin(b,p.split('/').pop())}).catch(function(e){$('tBinM').textContent='✗ '+e})};
-$('tXdfSdB').onclick=function(){var p=$('tXdfSd').value;if(!p)return;$('tXdfM').textContent='กำลังโหลด...';fetchSd(p).then(function(b){setXdf(decodeXdf(b),p.split('/').pop())}).catch(function(e){$('tXdfM').textContent='✗ '+e})};
+$('tXdfSdB').onclick=function(){var p=$('tXdfSd').value;if(!p)return;$('tXdfM').textContent='กำลังโหลด...';fetchSd(p).then(function(b){openXdf(b,p.split('/').pop())}).catch(function(e){$('tXdfM').textContent='✗ '+e})};
 $('tBinF').onchange=function(){var f=this.files[0];if(f)f.arrayBuffer().then(function(b){setBin(b,f.name)})};
-$('tXdfF').onchange=function(){var f=this.files[0];if(f)f.arrayBuffer().then(function(b){setXdf(decodeXdf(b),f.name)})};
+$('tXdfF').onchange=function(){var f=this.files[0];if(f)f.arrayBuffer().then(function(b){openXdf(b,f.name)})};
 (function(){try{var t=localStorage.getItem('xdfText');if(t)setXdf(t,localStorage.getItem('xdfName')+' (จำไว้ล่าสุด)')}catch(e){}})();
 $('tGo').onclick=function(){$('tLoad').style.display='none';$('tEd').style.display='';var i=T.xdf.objs.findIndex(function(o){return o.k=='table'&&o.rows>1&&o.cols>1});openObj(i<0?0:i)};
 $('tClose').onclick=function(){if(changed()&&!confirm('มีค่าที่แก้แล้วยังไม่ได้เซฟ ออกไหม?'))return;$('tEd').style.display='none';$('tLoad').style.display='';fileList()};
@@ -808,7 +814,7 @@ function fileDetail(f){if(!f)return;detFile=f;var c=fileCode(f.name),bin=/\.bin$
 $('fUse').onclick=function(){selFile=detFile;ls('selFile',selFile);hist('เลือกไฟล์ '+selFile.name);$('fUse').textContent='✓ เลือกแล้ว';setTimeout(function(){$('fUse').textContent='ใช้ไฟล์นี้'},1500);files('ecu')};
 $('fGoFlash').onclick=function(){if(detFile&&/\.bin$/i.test(detFile.name)){selFile=detFile;ls('selFile',selFile)}showTab('flash')};
 $('fGoTune').onclick=function(){if(!detFile)return;showTab('tune');var x=/\.xdf$/i.test(detFile.name),p=detFile.path;
- if($('tLoad').style.display=='none')return;(x?fetchSd(p).then(function(b){setXdf(decodeXdf(b),p.split('/').pop())}):fetchSd(p).then(function(b){setBin(b,p.split('/').pop())})).catch(function(){})};
+ if($('tLoad').style.display=='none')return;(x?fetchSd(p).then(function(b){openXdf(b,p.split('/').pop())}):fetchSd(p).then(function(b){setBin(b,p.split('/').pop())})).catch(function(){})};
 function modelCode(){var m=last&&last.model&&last.model.match(/\(([A-Z0-9/]+)\)\s*$/);return m?m[1]:''}
 function flashView(){var j=last||{};$('flLink').textContent=LN[j.link]||'-';$('flId').textContent=j.id||'ยังไม่ได้อ่าน';
  if(!selFile){$('flFile').textContent='ยังไม่ได้เลือก';$('flSize').textContent='-';$('flMatch').textContent='-';return}
