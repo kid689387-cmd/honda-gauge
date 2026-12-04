@@ -37,6 +37,8 @@ static void polar(float ang, float r, int &x, int &y) {
 }
 
 // ---------------------------------------------------------------- shapes
+static void cutPanelEdge(int x, int y, int w, int h, int cut, uint16_t edge, uint16_t glow);
+
 // Panel with cut corners (top-left and bottom-right) and a two-tone neon edge.
 static void cutPanel(int x, int y, int w, int h, int cut, uint16_t edge, uint16_t glow, uint16_t fill) {
   // fill: rectangle minus two triangles
@@ -44,6 +46,10 @@ static void cutPanel(int x, int y, int w, int h, int cut, uint16_t edge, uint16_
   tft.fillRect(x, y + cut, w - cut, h - cut, fill);
   tft.fillTriangle(x, y + cut, x + cut, y, x + cut, y + cut, fill);
   tft.fillTriangle(x + w - cut, y + h, x + w, y + h - cut, x + w - cut, y + h - cut, fill);
+  cutPanelEdge(x, y, w, h, cut, edge, glow);
+}
+
+static void cutPanelEdge(int x, int y, int w, int h, int cut, uint16_t edge, uint16_t glow) {
   for (int g = 1; g >= 0; g--) {              // outer glow first, then the bright edge
     uint16_t c = g ? glow : edge;
     int o = g;
@@ -197,7 +203,10 @@ static void drawTile(int i) {
   text(tUnit[i], x + TILE_W - 5, TILE_Y + 40, MR_DATUM, K_DIM, K_PANEL, F_S);
 }
 
+static bool g2Fresh = true;                    // first update after a full redraw
+
 void gauge2Full() {
+  g2Fresh = true;
   tft.fillScreen(K_BG);
   // racing stripes along the bottom edge
   for (int i = 0; i < 5; i++) tft.fillTriangle(6 + i * 9, 239, 12 + i * 9, 233, 16 + i * 9, 233, K_RED);
@@ -241,6 +250,7 @@ void gauge2Update() {
   lit2 = lit;
 
   char b[16];
+  bool fresh = g2Fresh; g2Fresh = false;
   if (ok) snprintf(b, sizeof(b), "%u", e.rpm); else strcpy(b, "----");
   text(b, CX, CY + 6, MC_DATUM, ok ? K_WHITE : K_DIM, K_BG, F_TITLE, 96);
   int top = topK();                                  // labels beside the number
@@ -249,8 +259,19 @@ void gauge2Update() {
     if (ang < 120 || ang > 240) dialLabel(k);
   }
 
-  if (ok) snprintf(b, sizeof(b), "%d", e.speedKmh); else strcpy(b, "--");
-  text(b, 38, 70, MC_DATUM, K_WHITE, K_PANEL, F_XL, 60);
+  // speed: clear the whole inside of the box (not just a text-width strip) so a
+  // wide 3-digit number never leaves marks; 3 digits use a smaller font to fit
+  static int lastSpd = -2;
+  int spd = ok ? e.speedKmh : -1;
+  if (spd != lastSpd || fresh) {
+    lastSpd = spd;
+    if (ok) snprintf(b, sizeof(b), "%d", spd); else strcpy(b, "--");
+    tft.fillRect(21, 49, 53, 36, K_PANEL);            // inside of the box, following
+    tft.fillRect(8, 61, 13, 24, K_PANEL);             // its cut top-left corner
+    tft.fillTriangle(8, 61, 21, 48, 21, 61, K_PANEL);
+    cutPanelEdge(6, 46, 70, 58, 14, K_GLOW, K_GLOW2);   // the clear clips the cut corner
+    text(b, 39, 69, MC_DATUM, K_WHITE, K_PANEL, strlen(b) >= 3 ? F_TITLE : F_XL);
+  }
   if (ok) snprintf(b, sizeof(b), "%d", e.ectC); else strcpy(b, "--");
   text(b, 278, 90, MC_DATUM, ok && e.ectC > 105 ? K_RED : RGB(255, 70, 60), K_PANEL, F_MD, 44);
   snprintf(b, sizeof(b), "%u", app.stats.peakSpeed);

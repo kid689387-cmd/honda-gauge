@@ -55,6 +55,8 @@ int main() {
   // live update on top of the previous frame: old digits must not remain
   e.rpm = 1180; e.speedKmh = 7; e.ectC = 101; e.battV = 12.4f; e.tpsPct = 0; e.mapKpa = 31; e.iatC = 29;
   uiUpdate(); save("01b_gauge_update");
+  e.speedKmh = 188; uiUpdate(); save("01c_speed3");          // 3 digits must fit the box
+  e.speedKmh = 69;  uiUpdate(); save("01d_speed_back");      // and leave nothing behind
   e.rpm = 4450; e.speedKmh = 52; e.ectC = 86; e.battV = 13.8f; e.tpsPct = 38; e.mapKpa = 62; e.iatC = 34;
   shot(SCR_MENU, "02_menu");
   shot(SCR_ALL, "03_all");
