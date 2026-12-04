@@ -125,6 +125,11 @@ static const MenuItem menu[8] = {
 static void menuTile(int i, int &x, int &y) { x = 4 + (i % 4) * 79; y = 32 + (i / 4) * 86; }
 
 static void drawMenu() {
+  if (app.set.gaugeStyle == 0) {
+    menu2Frame();
+    for (int i = 0; i < 8; i++) menu2Tile(i, menu[i].name, menu[i].ic, menu[i].col);
+    return;
+  }
   tft.fillScreen(C_BG);
   header("เมนู", C_ACCENT);
   for (int i = 0; i < 8; i++) {
@@ -696,10 +701,12 @@ void uiTouch(int x, int y) {
   switch (app.screen) {
     case SCR_GAUGE: go(SCR_MENU); break;
     case SCR_MENU:
-      if (y >= 204) { go(x >= 160 ? SCR_ECU : SCR_GAUGE); break; }
+      if (y >= 202) { go(x >= 160 ? SCR_ECU : SCR_GAUGE); break; }
       for (int i = 0; i < 8; i++) {
-        int tx, ty; menuTile(i, tx, ty);
-        if (hit(x, y, tx, ty, 75, 80)) { go(menu[i].to); break; }
+        int tx, ty, tw = 75, th = 80;
+        if (app.set.gaugeStyle == 0) menu2TileRect(i, tx, ty, tw, th);
+        else menuTile(i, tx, ty);
+        if (hit(x, y, tx - 2, ty - 2, tw + 4, th + 4)) { go(menu[i].to); break; }
       }
       break;
     case SCR_ALL: case SCR_CHECK: case SCR_GRAPH:

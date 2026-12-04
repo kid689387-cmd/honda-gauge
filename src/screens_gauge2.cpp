@@ -291,3 +291,107 @@ void gauge2Update() {
     text(b, x + TILE_W - 8 - uw, TILE_Y + 36, MR_DATUM, c, K_PANEL, F_MD, TILE_W - 14 - uw);
   }
 }
+
+// ================================================================ racing menu
+// Tiles with four cut corners and a neon edge in the tile's colour; bottom row
+// has a "back" parallelogram and a green ECU TOOL button. Positions come from
+// menu2TileRect() so drawing and touch always agree.
+static uint16_t dimOf(uint16_t c) {               // same hue at about 40 % brightness
+  uint8_t r = ((c >> 11) & 0x1F) << 3, g = ((c >> 5) & 0x3F) << 2, b = (c & 0x1F) << 3;
+  return RGB(r * 2 / 5, g * 2 / 5, b * 2 / 5);
+}
+
+static void octPanel(int x, int y, int w, int h, int cut, uint16_t edge, uint16_t fill) {
+  // fill: centre band plus the four corner triangles
+  tft.fillRect(x + cut, y, w - 2 * cut, h, fill);
+  tft.fillRect(x, y + cut, w, h - 2 * cut, fill);
+  tft.fillTriangle(x, y + cut, x + cut, y, x + cut, y + cut, fill);
+  tft.fillTriangle(x + w - 1 - cut, y, x + w - 1, y + cut, x + w - 1 - cut, y + cut, fill);
+  tft.fillTriangle(x, y + h - 1 - cut, x + cut, y + h - 1, x + cut, y + h - 1 - cut, fill);
+  tft.fillTriangle(x + w - 1 - cut, y + h - 1, x + w - 1, y + h - 1 - cut, x + w - 1 - cut, y + h - 1 - cut, fill);
+  uint16_t glow = dimOf(edge);
+  for (int g = 2; g >= 0; g--) {                 // two glow rings, then the bright edge
+    uint16_t c = g == 2 ? dimOf(glow) : g == 1 ? glow : edge;
+    int x0 = x - g, y0 = y - g, x1 = x + w - 1 + g, y1 = y + h - 1 + g, k = cut;
+    tft.drawLine(x0 + k, y0, x1 - k, y0, c);
+    tft.drawLine(x1 - k, y0, x1, y0 + k, c);
+    tft.drawLine(x1, y0 + k, x1, y1 - k, c);
+    tft.drawLine(x1, y1 - k, x1 - k, y1, c);
+    tft.drawLine(x1 - k, y1, x0 + k, y1, c);
+    tft.drawLine(x0 + k, y1, x0, y1 - k, c);
+    tft.drawLine(x0, y1 - k, x0, y0 + k, c);
+    tft.drawLine(x0, y0 + k, x0 + k, y0, c);
+  }
+  tft.drawLine(x + 2, y + cut + 1, x + cut + 1, y + 2, edge);     // inner highlight on the top-left cut
+}
+
+// parallelogram button leaning right
+static void slantButton(int x, int y, int w, int h, uint16_t edge, uint16_t fill) {
+  int s = h / 2;
+  tft.fillRect(x + s, y, w - 2 * s, h, fill);
+  tft.fillTriangle(x, y + h - 1, x + s, y, x + s, y + h - 1, fill);
+  tft.fillTriangle(x + w - s - 1, y, x + w - 1, y, x + w - s - 1, y + h - 1, fill);
+  uint16_t glow = dimOf(edge);
+  for (int g = 1; g >= 0; g--) {
+    uint16_t c = g ? glow : edge;
+    int x0 = x - g, y0 = y - g, x1 = x + w - 1 + g, y1 = y + h - 1 + g;
+    tft.drawLine(x0 + s, y0, x1, y0, c);
+    tft.drawLine(x1, y0, x1 - s, y1, c);
+    tft.drawLine(x1 - s, y1, x0, y1, c);
+    tft.drawLine(x0, y1, x0 + s, y0, c);
+  }
+}
+
+static void icChip(int cx, int cy, uint16_t c, uint16_t bg) {
+  tft.drawRect(cx - 7, cy - 7, 15, 15, c);
+  tft.drawRect(cx - 6, cy - 6, 13, 13, c);
+  tft.fillRect(cx - 3, cy - 3, 7, 7, c);
+  for (int i = -4; i <= 4; i += 4) {
+    tft.drawFastHLine(cx - 11, cy + i, 4, c); tft.drawFastHLine(cx + 8, cy + i, 4, c);
+    tft.drawFastVLine(cx + i, cy - 11, 4, c); tft.drawFastVLine(cx + i, cy + 8, 4, c);
+  }
+  (void)bg;
+}
+
+void menu2TileRect(int i, int &x, int &y, int &w, int &h) {
+  w = 76; h = 74;
+  x = 3 + (i % 4) * 79;
+  y = 42 + (i / 4) * 82;
+}
+
+void menu2Frame() {
+  tft.fillScreen(K_BG);
+  // header: logo, neon line with a slanted step, status pills
+  tft.drawLine(126, 33, 140, 31, K_GLOW);
+  tft.drawFastHLine(140, 31, 180, K_GLOW);
+  tft.drawFastHLine(140, 32, 180, K_GLOW2);
+  tft.drawFastHLine(0, 37, 118, K_RED2);
+  tft.fillRect(0, 36, 40, 2, K_RED);
+  drawHeader2();
+  gauge2Status();
+  // bottom row
+  slantButton(8, 206, 148, 28, K_GLOW, K_PANEL);
+  tft.fillTriangle(26, 220, 33, 214, 33, 226, K_WHITE);       // arrow
+  tft.fillRect(32, 218, 9, 4, K_WHITE);
+  text("กลับหน้าเกจ", 94, 219, MC_DATUM, K_WHITE, K_PANEL, F_TH);
+  uint16_t G = RGB(70, 255, 60);
+  slantButton(164, 206, 150, 28, G, RGB(8, 26, 12));
+  icChip(196, 220, G, RGB(8, 26, 12));
+  text("ECU TOOL", 254, 220, MC_DATUM, G, RGB(8, 26, 12), F_S);
+  // little checker + stripes in the corners
+  for (int r = 0; r < 2; r++)
+    for (int c = 0; c < 8; c++)
+      if ((r + c) & 1) tft.fillRect(270 + c * 6 - r * 2, 236 + r * 2, 5, 2, RGB(200, 205, 215));
+  for (int i = 0; i < 3; i++) tft.fillTriangle(10 + i * 8, 239, 15 + i * 8, 236, 19 + i * 8, 236, K_RED);
+}
+
+void menu2Tile(int i, const char *name, Icon ic, uint16_t themeCol) {
+  // theme colour -> neon colour: green check, red warning, yellow stats, the rest blue
+  uint16_t edge = themeCol == C_OK ? RGB(60, 255, 90) : themeCol == C_BAD ? K_RED
+                : themeCol == C_WARN ? RGB(255, 196, 0) : K_GLOW;
+  int x, y, w, h; menu2TileRect(i, x, y, w, h);
+  octPanel(x, y, w, h, 9, edge, C_PANEL);
+  uint16_t icCol = edge == K_GLOW ? K_CYAN : edge;
+  icon(ic, x + w / 2, y + 27, icCol);
+  text(name, x + w / 2, y + 58, MC_DATUM, K_WHITE, C_PANEL, F_TH);
+}

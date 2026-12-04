@@ -42,4 +42,7 @@ void backButton();
 bool hit(int x, int y, int rx, int ry, int rw, int rh);
 
 enum Icon { IC_GAUGE, IC_LIST, IC_CHECK, IC_WARN, IC_PEAK, IC_GRAPH, IC_WAVE, IC_GEAR };
+void menu2Frame();                // racing-style menu (screens_gauge2.cpp)
+void menu2Tile(int i, const char *name, Icon ic, uint16_t themeCol);
+void menu2TileRect(int i, int &x, int &y, int &w, int &h);
 void icon(Icon ic, int cx, int cy, uint16_t col);
