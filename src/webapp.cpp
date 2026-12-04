@@ -3,8 +3,12 @@
 // phone, nothing to install. Menus: live data, logging, ECU backup, ECU files,
 // gauge tools (logo, firmware update).
 //
-// Everything here runs inside loop() via webLoop(), so handlers may call the
-// K-Line / SD actions directly without locking.
+// The web server runs in its own task on core 0 (next to the WiFi stack), so
+// serving the phone never stalls the ECU polling and screen drawing in loop()
+// on core 1. loop() holds appMux for each pass; every handler that touches the
+// app state, the K-Line or the SD card takes the same mutex (WebLock), so it
+// runs between two loop passes exactly as before. /api/live only holds it while
+// copying the values, then sends without it; the page itself needs no lock.
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WebServer.h>
@@ -20,6 +24,31 @@
 #define AP_PASS "12345678"
 
 static WebServer *server = nullptr;
+
+// ---------------------------------------------------------------- locking / task
+static SemaphoreHandle_t appMux = nullptr, srvMux = nullptr;
+static volatile bool webWaiting = false;
+static TaskHandle_t webTaskH = nullptr;
+static void ensureMux() {
+  if (!appMux) appMux = xSemaphoreCreateMutex();
+  if (!srvMux) srvMux = xSemaphoreCreateMutex();
+}
+void appLock() { ensureMux(); xSemaphoreTake(appMux, portMAX_DELAY); }
+void appUnlock() { xSemaphoreGive(appMux); }
+bool appWebWaiting() { return webWaiting; }
+struct WebLock {
+  WebLock() { webWaiting = true; xSemaphoreTake(appMux, portMAX_DELAY); webWaiting = false; }
+  ~WebLock() { xSemaphoreGive(appMux); }
+};
+#define LOCKED(fn) []() { WebLock l; fn(); }
+static void webTask(void *) {
+  for (;;) {
+    xSemaphoreTake(srvMux, portMAX_DELAY);
+    if (server) server->handleClient();
+    xSemaphoreGive(srvMux);
+    vTaskDelay(pdMS_TO_TICKS(2));
+  }
+}
 
 // ---------------------------------------------------------------- helpers
 static void sendText(int code, const char *msg) {
@@ -74,10 +103,8 @@ static const char *linkName() {
   }
 }
 
-static void apiLive() {
+static void buildLive(String &o) {
   const EcuData &e = app.ecu;
-  String o;
-  o.reserve(900);
   o += "{\"link\":"; jstr(o, linkName());
   o += ",\"demo\":"; o += app.set.demo ? "true" : "false";
   o += ",\"valid\":"; o += e.valid ? "true" : "false";
@@ -156,6 +183,11 @@ static void apiLive() {
   o += ",\"fsKB\":"; o += fsSize / 1024;
   o += ",\"up\":"; o += millis() / 1000;
   o += '}';
+}
+static void apiLive() {
+  String o;
+  o.reserve(900);
+  { WebLock l; buildLive(o); }
   server->sendHeader("Cache-Control", "no-store");
   server->send(200, "application/json", o);
 }
@@ -389,18 +421,21 @@ static void apiLogoDelete() {
 
 // ---------------------------------------------------------------- start / stop
 void webStart() {
+  ensureMux();
   if (server) return;
   WiFi.mode(WIFI_AP);
   WiFi.softAP(AP_SSID, AP_PASS);
-  server = new WebServer(80);
+  WebServer *sv = new WebServer(80);
+  xSemaphoreTake(srvMux, portMAX_DELAY);
+  server = sv;
   server->on("/", HTTP_GET, []() {
     server->sendHeader("Cache-Control", "no-cache");
     server->sendHeader("Content-Encoding", "gzip");
     server->send_P(200, "text/html; charset=utf-8", (const char *)webPageGz, webPageGzLen);
   });
-  server->on("/api/live", HTTP_GET, apiLive);
-  server->on("/api/dtc", HTTP_GET, apiDtc);
-  server->on("/api/connect", HTTP_POST, []() {   // wake the ECU and read its ID (read-only)
+  server->on("/api/live", HTTP_GET, apiLive);          // locks itself
+  server->on("/api/dtc", HTTP_GET, LOCKED(apiDtc));
+  server->on("/api/connect", HTTP_POST, []() { WebLock l;   // wake the ECU and read its ID (read-only)
     if (app.bkActive) { sendText(409, "กำลังสำรองข้อมูล รอให้เสร็จก่อน"); return; }
     actConnectEcu();
     String m = app.ecuMsg;
@@ -408,48 +443,54 @@ void webStart() {
     sendText(app.link == LINK_OK ? 200 : 400, m.c_str());
     app.needFull = true;
   });
-  server->on("/api/dtc/clear", HTTP_POST, apiDtcClear);
-  server->on("/api/log", HTTP_POST, apiLog);
-  server->on("/api/files", HTTP_GET, apiFiles);
-  server->on("/api/dl", HTTP_GET, apiDownload);
-  server->on("/api/del", HTTP_POST, apiDelete);
-  server->on("/api/upload", HTTP_POST, apiUploadDone, apiUploadChunk);
-  server->on("/api/backup", HTTP_POST, apiBackup);
-  server->on("/api/perf/clear", HTTP_POST, []() { perfClear(); sendText(200, "ล้างผลแล้ว"); });
-  server->on("/api/trip/reset", HTTP_POST, []() {
+  server->on("/api/dtc/clear", HTTP_POST, LOCKED(apiDtcClear));
+  server->on("/api/log", HTTP_POST, LOCKED(apiLog));
+  server->on("/api/files", HTTP_GET, LOCKED(apiFiles));
+  server->on("/api/dl", HTTP_GET, LOCKED(apiDownload));
+  server->on("/api/del", HTTP_POST, LOCKED(apiDelete));
+  server->on("/api/upload", HTTP_POST, LOCKED(apiUploadDone), LOCKED(apiUploadChunk));
+  server->on("/api/backup", HTTP_POST, LOCKED(apiBackup));
+  server->on("/api/perf/clear", HTTP_POST, []() { WebLock l; perfClear(); sendText(200, "ล้างผลแล้ว"); });
+  server->on("/api/trip/reset", HTTP_POST, []() { WebLock l;
     String w = server->arg("w");
     if (w == "a") app.stats.tripAKm = 0; else if (w == "b") app.stats.tripBKm = 0; else { sendText(400, "?"); return; }
     actSaveStats(); sendText(200, "รีเซ็ตแล้ว");
   });
-  server->on("/api/spdsrc", HTTP_POST, []() {
+  server->on("/api/spdsrc", HTTP_POST, []() { WebLock l;
     int v = server->arg("v").toInt();
     if (v >= 0 && v <= 2) { app.set.spdSrc = v; actSaveSettings(); }
     sendText(200, "ok"); app.needFull = true;
   });
-  server->on("/api/rom", HTTP_POST, apiRomStart);
-  server->on("/api/rom/stop", HTTP_POST, apiRomStop);
-  server->on("/update", HTTP_POST, apiUpdateDone, apiUpdateChunk);
-  server->on("/logo", HTTP_POST, apiLogoDone, apiLogoChunk);
-  server->on("/logo/delete", HTTP_POST, apiLogoDelete);
-  server->on("/api/calib", HTTP_POST, []() {   // open touch calibration on the gauge
+  server->on("/api/rom", HTTP_POST, LOCKED(apiRomStart));
+  server->on("/api/rom/stop", HTTP_POST, LOCKED(apiRomStop));
+  server->on("/update", HTTP_POST, LOCKED(apiUpdateDone), LOCKED(apiUpdateChunk));
+  server->on("/logo", HTTP_POST, LOCKED(apiLogoDone), LOCKED(apiLogoChunk));
+  server->on("/logo/delete", HTTP_POST, LOCKED(apiLogoDelete));
+  server->on("/api/calib", HTTP_POST, []() { WebLock l;   // open touch calibration on the gauge
     app.calStep = 0; app.screen = SCR_CALIB; app.needFull = true;
     sendText(200, "เปิดหน้าคาลิเบรตบนเกจแล้ว แตะกากบาท 3 จุดให้แม่น");
   });
   server->onNotFound([]() { server->sendHeader("Location", "/"); server->send(302); });
   server->begin();
+  xSemaphoreGive(srvMux);
   app.webOn = true;
+  if (!webTaskH) xTaskCreatePinnedToCore(webTask, "web", 10240, nullptr, 1, &webTaskH, 0);
 }
 
+// Called from loop() while it holds appMux: let a request in progress finish
+// (it may be waiting for appMux) before the server goes away.
 void webStop() {
   if (!server) return;
+  appUnlock();
+  xSemaphoreTake(srvMux, portMAX_DELAY);
+  appLock();
   server->stop();
   delete server;
   server = nullptr;
+  xSemaphoreGive(srvMux);
   WiFi.softAPdisconnect(true);
   WiFi.mode(WIFI_OFF);
   app.webOn = false;
 }
 
-void webLoop() {
-  if (server) server->handleClient();
-}
+void webLoop() {}   // requests are served by webTask now

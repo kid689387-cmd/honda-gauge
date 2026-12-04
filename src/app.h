@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 #define BRAND_NAME "อู่ช่างวัตร ฟรีดอม"
-#define FW_VERSION "0.16.3"
+#define FW_VERSION "0.16.4"
 
 #ifndef PANEL_NAME
 #define PANEL_NAME "SIM"
@@ -212,7 +212,10 @@ void actSdFlash(int idx);    // flash app.sdFiles[idx] into the ESP32 (blocking)
 // Phone web app (webapp.cpp, stubbed in the simulator)
 void webStart();             // WiFi AP "HondaGauge" + web server (idempotent)
 void webStop();
-void webLoop();              // serve requests; call every loop
+void webLoop();              // no-op: requests are served by a task on core 0
+void appLock();              // loop() holds this for each pass; web handlers take it too
+void appUnlock();
+bool appWebWaiting();        // a web request is waiting for the lock
 // ECU backup (main.cpp)
 void actBackupStart();       // begin scanning tables into /backup/bkNNN.txt
 void actBackupStep();        // read one table; main loop calls it while bkActive

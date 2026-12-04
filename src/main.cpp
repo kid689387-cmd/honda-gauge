@@ -732,7 +732,17 @@ static void checkBootButton() {
   } else { downMs = 0; done = false; }
 }
 
+static void loopBody();
+// One pass of the gauge holds appMux, so web requests (served on core 0) run
+// between passes and never while the K-Line or the screen is busy.
 void loop() {
+  appLock();
+  loopBody();
+  appUnlock();
+  if (appWebWaiting()) vTaskDelay(1);   // give a waiting request its turn
+}
+
+static void loopBody() {
   int x, y;
   webLoop();                           // phone web app (no-op when WiFi is off)
   gpsLoop();
