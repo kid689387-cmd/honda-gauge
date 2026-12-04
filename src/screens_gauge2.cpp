@@ -23,7 +23,7 @@ static constexpr uint16_t K_YEL    = RGB(255, 214, 0);
 
 // ---------------------------------------------------------------- geometry
 static const int CX = 160, CY = 120, R_OUT = 84, R_IN = 69;
-static const int A0 = 60, A1 = 300;            // 0 deg = 6 o'clock, clockwise
+static const int GA0 = 60, GA1 = 300;            // 0 deg = 6 o'clock, clockwise
 static const int NSEG = 48;
 static const float RED_FROM = 0.75f;           // red zone starts at 75 % of max rpm
 static int lit2 = -1;
@@ -108,9 +108,9 @@ static uint16_t segCol(int i) {
 }
 
 static void drawSeg2(int i, bool on) {
-  float span = (float)(A1 - A0) / NSEG;
-  int a = A0 + (int)(i * span) + 1;
-  int b = A0 + (int)((i + 1) * span);
+  float span = (float)(GA1 - GA0) / NSEG;
+  int a = GA0 + (int)(i * span) + 1;
+  int b = GA0 + (int)((i + 1) * span);
   uint16_t off = ((float)i / (NSEG - 1) >= RED_FROM) ? K_RED2 : K_OFF;
   tft.drawArc(CX, CY, R_OUT, R_IN, a, b, on ? segCol(i) : off, K_BG, false);
 }
@@ -120,7 +120,7 @@ static int topK() { int t = app.set.maxRpm / 1000; return t < 4 ? 4 : t; }
 static void dialLabel(int k) {
   int top = topK();
   if (top > 12 && k % 2) return;
-  float ang = A0 + (float)(A1 - A0) * k / top;
+  float ang = GA0 + (float)(GA1 - GA0) * k / top;
   int x, y; polar(ang, R_IN - 14, x, y);
   char s[4]; snprintf(s, sizeof(s), "%d", k);
   bool red = (float)k / top >= RED_FROM - 0.001f;
@@ -130,16 +130,16 @@ static void dialLabel(int k) {
 static void drawDial() {
   int top = topK();
   // outer neon rim: blue, then red over the red zone
-  int aRed = A0 + (int)((A1 - A0) * RED_FROM);
-  tft.drawArc(CX, CY, R_OUT + 6, R_OUT + 4, A0, aRed, K_GLOW, K_BG, true);
-  tft.drawArc(CX, CY, R_OUT + 6, R_OUT + 4, aRed, A1, K_RED, K_BG, true);
-  tft.drawArc(CX, CY, R_OUT + 8, R_OUT + 7, A0, A1, K_GLOW2, K_BG, true);
+  int aRed = GA0 + (int)((GA1 - GA0) * RED_FROM);
+  tft.drawArc(CX, CY, R_OUT + 6, R_OUT + 4, GA0, aRed, K_GLOW, K_BG, true);
+  tft.drawArc(CX, CY, R_OUT + 6, R_OUT + 4, aRed, GA1, K_RED, K_BG, true);
+  tft.drawArc(CX, CY, R_OUT + 8, R_OUT + 7, GA0, GA1, K_GLOW2, K_BG, true);
   // segments
   lit2 = -1;
   for (int i = 0; i < NSEG; i++) drawSeg2(i, false);
   // ticks: long white at every 1000, short at 500, both just inside the band
   for (int k = 0; k <= top * 2; k++) {
-    float ang = A0 + (float)(A1 - A0) * k / (top * 2);
+    float ang = GA0 + (float)(GA1 - GA0) * k / (top * 2);
     int x0, y0, x1, y1;
     bool major = (k % 2) == 0;
     polar(ang, R_IN - 1, x0, y0);
@@ -245,7 +245,7 @@ void gauge2Update() {
   text(b, CX, CY + 6, MC_DATUM, ok ? K_WHITE : K_DIM, K_BG, F_TITLE, 96);
   int top = topK();                                  // labels beside the number
   for (int k = 0; k <= top; k++) {
-    float ang = A0 + (float)(A1 - A0) * k / top;
+    float ang = GA0 + (float)(GA1 - GA0) * k / top;
     if (ang < 120 || ang > 240) dialLabel(k);
   }
 
