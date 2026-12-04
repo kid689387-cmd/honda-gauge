@@ -9,9 +9,21 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 H = int(sys.argv[1]) if len(sys.argv) > 1 else 40
 BG = (11, 17, 25)                      # C_BG in gfx.h
 
-im = Image.open(os.path.join(ROOT, "assets", "brand_logo.png")).convert("RGB")
-W = round(im.width * H / im.height)
-im = im.resize((W, H), Image.LANCZOS)
+src = Image.open(os.path.join(ROOT, "assets", "brand_logo.png"))
+if src.mode in ("RGBA", "LA", "P"):
+    # transparent PNG: trim, then blend onto the gauge background (smooth edges)
+    src = src.convert("RGBA")
+    src = src.crop(src.getbbox())
+    W = round(src.width * H / src.height)
+    src = src.resize((W, H), Image.LANCZOS)
+    im = Image.new("RGB", (W, H), BG)
+    im.paste(src, (0, 0), src)
+    transparent = True
+else:
+    im = src.convert("RGB")
+    W = round(im.width * H / im.height)
+    im = im.resize((W, H), Image.LANCZOS)
+    transparent = False
 
 def rgb565(r, g, b):
     return ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)
@@ -20,7 +32,7 @@ vals = []
 for y in range(H):
     for x in range(W):
         r, g, b = im.getpixel((x, y))
-        if r + g + b < 60:                                   # background black -> C_BG
+        if not transparent and r + g + b < 60:              # black background -> C_BG
             r, g, b = BG
         vals.append(rgb565(r, g, b))
 
