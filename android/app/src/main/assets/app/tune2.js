@@ -72,7 +72,7 @@ function cVal(){var a=($('cA').value||'').trim();return {k:$('cK').value,title:(
  addr:/^(0x)?[0-9a-f]+$/i.test(a)?parseInt(a.replace(/^0x/i,''),16):NaN,rows:Math.max(1,Math.min(64,parseInt($('cR').value)||1)),cols:Math.max(1,Math.min(64,parseInt($('cC').value)||1)),
  bits:+$('cB').value,lsb:$('cLsb').value=='1',signed:$('cS').checked,eq:($('cE').value||'X').trim(),dec:Math.max(0,Math.min(4,parseInt($('cD').value)||0)),units:$('cU').value.trim(),
  xs:$('cXs').value.trim(),ys:$('cYs').value.trim(),ab:+$('cAB').value,ae:($('cAE').value||'X').trim()}}
-function custForm(i){cEd=i;var d=i>=0?custDefs()[i]:{k:'table',title:'',addr:NaN,rows:16,cols:16,bits:8,lsb:false,signed:false,eq:'X',dec:0,units:'',xs:'',ys:'',ab:16,ae:'X'};
+function custForm(i,pre){cEd=i;var d=i>=0?custDefs()[i]:Object.assign({k:'table',title:'',addr:NaN,rows:16,cols:16,bits:8,lsb:false,signed:false,eq:'X',dec:0,units:'',xs:'',ys:'',ab:16,ae:'X'},pre||{});
  $('cT').textContent=i>=0?'แก้รายการ':'เพิ่มรายการเอง';$('cDel').style.display=i>=0?'':'none';
  $('cN').value=d.title;$('cK').value=d.k;$('cA').value=isNaN(d.addr)?'':hex(d.addr);$('cR').value=d.rows;$('cC').value=d.cols;$('cB').value=d.bits;$('cLsb').value=d.lsb?'1':'0';$('cS').checked=!!d.signed;
  $('cE').value=d.eq;$('cD').value=d.dec;$('cU').value=d.units;$('cXs').value=d.xs;$('cYs').value=d.ys;$('cAB').value=d.ab||16;$('cAE').value=d.ae||'X';$('cM2').textContent='';
