@@ -23,6 +23,9 @@ static constexpr uint16_t C_RICH = RGB(170, 46, 40);
 static constexpr uint16_t C_MID  = RGB(30, 128, 70);
 static constexpr uint16_t C_LEAN = RGB(36, 92, 176);
 
+uint16_t o2mapRpmBin(int r) { return rpmBins[r]; }
+uint8_t  o2mapTpsBin(int c) { return tpsBins[c]; }
+
 static int nearestRpm(uint16_t rpm) {
   int best = 0;
   for (int i = 1; i < O2_ROWS; i++)

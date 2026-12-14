@@ -273,6 +273,52 @@ static void apiDownload() {
   f.close();
 }
 
+// O2 table shown on the gauge (screens_o2map.cpp) as CSV: average volts, then sample counts
+static void apiO2Csv() {
+  const O2Map &m = app.o2;
+  String o;
+  o.reserve(2048);
+  for (int part = 0; part < 2; part++) {
+    o += part == 0 ? "O2 average (V)\r\n" : "\r\nSamples\r\n";
+    o += "RPM\\TPS";
+    for (int c = 0; c < O2_COLS; c++) { o += ','; o += o2mapTpsBin(c); }
+    o += "\r\n";
+    for (int r = 0; r < O2_ROWS; r++) {
+      o += o2mapRpmBin(r);
+      for (int c = 0; c < O2_COLS; c++) {
+        int i = r * O2_COLS + c;
+        o += ',';
+        if (!m.cnt[i]) continue;
+        if (part == 0) { char b[12]; snprintf(b, sizeof(b), "%.2f", m.sumMv[i] / (float)m.cnt[i] / 1000.0f); o += b; }
+        else o += m.cnt[i];
+      }
+      o += "\r\n";
+    }
+  }
+  server->sendHeader("Content-Disposition", "attachment; filename=\"o2-table.csv\"");
+  server->sendHeader("Cache-Control", "no-store");
+  server->send(200, "text/csv; charset=utf-8", o);
+}
+
+// The phone page posts a CSV here, then downloads it with a normal link
+// (the Android app saves downloads by URL, it cannot save blob: links).
+static String csvBuf, csvName = "table.csv";
+static void apiCsvPut() {
+  String body = server->arg("plain");
+  if (body.length() > 48000) { sendText(413, "ไฟล์ใหญ่เกินไป"); return; }
+  String n = server->arg("n");
+  csvName = "table.csv";
+  if (n.length() > 0 && n.length() < 40 && n.endsWith(".csv") && n.indexOf('/') < 0 && n.indexOf('"') < 0) csvName = n;
+  csvBuf = body;
+  sendText(200, "ok");
+}
+static void apiCsvGet() {
+  if (!csvBuf.length()) { sendText(404, "ยังไม่มีไฟล์"); return; }
+  server->sendHeader("Content-Disposition", "attachment; filename=\"" + csvName + "\"");
+  server->sendHeader("Cache-Control", "no-store");
+  server->send(200, "text/csv; charset=utf-8", csvBuf);
+}
+
 static void apiDelete() {
   String p = server->arg("p");
   if (!app.sdReady || !safePath(p)) { sendText(400, "ชื่อไฟล์ไม่ถูกต้อง"); return; }
@@ -448,6 +494,9 @@ void webStart() {
   server->on("/api/files", HTTP_GET, LOCKED(apiFiles));
   server->on("/api/dl", HTTP_GET, LOCKED(apiDownload));
   server->on("/api/del", HTTP_POST, LOCKED(apiDelete));
+  server->on("/api/o2map.csv", HTTP_GET, LOCKED(apiO2Csv));
+  server->on("/api/csv", HTTP_POST, LOCKED(apiCsvPut));
+  server->on("/api/csv", HTTP_GET, LOCKED(apiCsvGet));
   server->on("/api/upload", HTTP_POST, LOCKED(apiUploadDone), LOCKED(apiUploadChunk));
   server->on("/api/backup", HTTP_POST, LOCKED(apiBackup));
   server->on("/api/perf/clear", HTTP_POST, []() { WebLock l; perfClear(); sendText(200, "ล้างผลแล้ว"); });

@@ -204,6 +204,8 @@ void o2mapClear();
 void o2mapDrawFull();
 void o2mapUpdate();
 void o2mapTouch(int x, int y);
+uint16_t o2mapRpmBin(int r);
+uint8_t  o2mapTpsBin(int c);
 
 // ECU TOOL screens (screens_ecu.cpp)
 void ecuDrawFull();
