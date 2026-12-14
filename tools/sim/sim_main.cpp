@@ -107,5 +107,21 @@ int main() {
   app.calStep = 2; shot(SCR_CALIB, "18_calib_3");
   // show the display tab with the new calibrate entry
   app.setTab = 0; shot(SCR_SET, "19_set_display");
+  // O2 table: empty with no O2 from the ECU, then filled from made-up runs
+  app.screen = SCR_GRAPH; app.link = LINK_OK; app.ecu.valid = true; app.ecu.hasO2 = false;
+  shot(SCR_GRAPH, "30_graph");
+  o2mapClear(); shot(SCR_O2MAP, "31_o2_noecu");
+  app.ecu.hasO2 = true; app.link = LINK_DEMO;
+  for (int k = 0; k < 4000; k++) {
+    float ph = (k % 400) / 400.0f;
+    app.ecu.rpm = 1450 + (uint16_t)(ph * 6800);
+    app.ecu.tpsPct = ph < 0.05f ? 0 : 10 + ph * 85 + ((k / 400) % 3) * 4;
+    float rich = app.ecu.tpsPct > 60 ? 0.25f : 0.0f;
+    app.ecu.o2V = 0.45f + rich + 0.3f * sinf(k * 0.7f) * (rich > 0 ? 0.3f : 1.0f) - (app.ecu.rpm < 1600 ? 0.0f : 0.0f);
+    if (k % 7 == 0 && app.ecu.tpsPct < 15 && app.ecu.rpm > 3000) app.ecu.o2V = 0.12f;   // decel lean
+    o2mapFeed();
+  }
+  app.ecu.rpm = 3480; app.ecu.tpsPct = 31; o2mapFeed();
+  shot(SCR_O2MAP, "32_o2_filled");
   return 0;
 }
