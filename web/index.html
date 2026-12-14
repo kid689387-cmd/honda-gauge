@@ -144,7 +144,7 @@ table.afr td.live{box-shadow:0 0 0 2px #fff inset}
   <button class="g" id="aBack" style="display:none">‹</button>
   <b style="color:var(--ok);font-size:17px">AFR LOG</b>
   <span id="aInfo" style="flex:1;font-size:12px;color:var(--dim)"></span>
-  <button id="aRec" class="g">⏺ REC</button><button class="g" id="aClr">ล้าง</button><button class="g" id="aFs">⛶</button><button class="g" id="aCfgB">⚙</button>
+  <button id="aRec" class="g">⏺ REC</button><button class="g" id="aClr">ล้าง</button><button class="g" id="aCsv">⬇ CSV</button><button class="g" id="aFs">⛶</button><button class="g" id="aCfgB">⚙</button>
  </div>
  <div class="card" id="aCfg" style="display:none">
   <h3>ตั้งค่า AFR LOG</h3>
@@ -162,6 +162,8 @@ table.afr td.live{box-shadow:0 0 0 2px #fff inset}
  <div class="afrwrap"><table class="afr" id="aT"></table></div>
  <div class="tinfo"><span><span class="legend"></span> <span id="aLeg">11.5 หนา · 14.7 · 16.5 บาง</span></span><span>ช่องทึบ = บันทึกหลายครั้ง · กรอบขาว = ตำแหน่งเครื่องตอนนี้ · แตะช่อง = ดูรายละเอียด</span></div>
  <div class="msg" id="aDet"></div>
+ <div class="row" style="margin-top:8px"><a class="btn g" href="/api/o2map.csv" download="o2-table.csv">⬇ ตาราง O2 จากจอเกจ (CSV)</a></div>
+ <div class="msg">⬇ CSV = ตารางในหน้านี้ · ปุ่มล่าง = ตารางที่จอเกจเก็บเอง (เมนู › กราฟ › ตาราง O2) · ไฟล์ไปอยู่ที่ Download</div>
 </section>
 
 <!-- ================= TUNE ================= -->
@@ -535,6 +537,15 @@ function afrDraw(){var o='<thead><tr><th>RPM\\TPS</th>'+afr.tps.map(function(t){
 $('aT').onclick=function(e){var td=e.target.closest('td');if(!td)return;var i=+td.dataset.i,k=+td.dataset.k,c=afr.c[i][k];
  $('aDet').textContent='RPM '+afr.rpm[i]+' · TPS '+afr.tps[k]+'% · '+(c?'เฉลี่ย '+(c.s/c.n).toFixed(2)+' ต่ำ '+c.mn.toFixed(2)+' สูง '+c.mx.toFixed(2)+' ('+c.n+' ครั้ง)':'ยังไม่มีข้อมูล')};
 $('aRec').onclick=function(){aRec=!aRec;if(!aRec)ls('afrLog',afr);afrDraw()};
+// CSV of this table: posted to the gauge, then downloaded with a normal link (works in Chrome and in the app)
+function afrCsv(){var fmt=aCfg.src=='o2'?2:1,o=(aCfg.src=='wb'?'AFR average':'O2 average (V)')+'\r\nRPM\\TPS,'+afr.tps.join(',')+'\r\n',c2='\r\nSamples\r\nRPM\\TPS,'+afr.tps.join(',')+'\r\n';
+ for(var i=0;i<afr.rpm.length;i++){var a=[afr.rpm[i]],b=[afr.rpm[i]];
+  for(var k=0;k<afr.tps.length;k++){var c=afr.c[i][k];a.push(c?(c.s/c.n).toFixed(fmt):'');b.push(c?c.n:'')}
+  o+=a.join(',')+'\r\n';c2+=b.join(',')+'\r\n'}
+ return o+c2}
+$('aCsv').onclick=function(){var n=(aCfg.src=='wb'?'afr':'o2')+'-log.csv';
+ fetch('/api/csv?n='+n,{method:'POST',body:afrCsv()}).then(function(r){if(!r.ok)throw 0;
+  var a=document.createElement('a');a.href='/api/csv';a.download=n;document.body.appendChild(a);a.click();a.remove()}).catch(function(){alert('ส่งไฟล์ไม่สำเร็จ (ต่อ WiFi เกจอยู่ไหม)')})};
 $('aClr').onclick=function(){if(confirm('ล้างข้อมูล AFR LOG?')){afrNew();afrDraw()}};
 $('aFs').onclick=function(){var el=document.documentElement;if(document.fullscreenElement){document.exitFullscreen();return}
  if(el.requestFullscreen)el.requestFullscreen().then(function(){if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(function(){})}).catch(function(){})};
