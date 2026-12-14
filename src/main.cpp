@@ -770,7 +770,7 @@ static void loopBody() {
   if (millis() - lastPoll > (app.set.demo ? 80 : 100)) {
     lastPoll = millis();
     if (app.bkActive) actBackupStep();  // backup owns the K-Line until it ends
-    else pollEcu();
+    else { pollEcu(); o2mapFeed(); }
     trackStats();
     sampleHistory();
     if (app.logging && app.ecu.valid && !app.set.demo) {

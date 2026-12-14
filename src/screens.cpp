@@ -382,7 +382,8 @@ static void drawGraphFrame() {
   tft.fillRect(150, 30, 10, 3, C_WARN);
   text("เครื่อง °C", 164, 28, TL_DATUM, C_WARN, C_BG, F_TH);
   backButton();
-  text("30 วินาทีล่าสุด", 120, 223, ML_DATUM, C_DIM, C_BG, F_TH);
+  text("30 วิ", 112, 223, ML_DATUM, C_DIM, C_BG, F_TH);
+  button(196, 208, 120, 30, "ตาราง O2", C_TEAL);
 }
 
 static void updateGraph() {
@@ -677,6 +678,7 @@ void uiDrawFull() {
     case SCR_ECU: case SCR_ECU_INFO: case SCR_ECU_PAGE: case SCR_ECU_OP: ecuDrawFull(); break;
     case SCR_SDFW:  drawSdFw(); return;
     case SCR_CALIB: drawCalib(); return;
+    case SCR_O2MAP: o2mapDrawFull(); return;
   }
   uiUpdate();
 }
@@ -689,6 +691,7 @@ void uiUpdate() {
     case SCR_STATS: updateStats(); break;
     case SCR_TIMER: timer2Update(); break;
     case SCR_GRAPH: updateGraph(); break;
+    case SCR_O2MAP: o2mapUpdate(); break;
     case SCR_MENU: case SCR_DTC: case SCR_RAW: case SCR_SET: case SCR_MODEL: drawStatus(); break;
     case SCR_ECU: case SCR_ECU_INFO: case SCR_ECU_PAGE: case SCR_ECU_OP: ecuUpdate(); break;
     default: break;
@@ -713,7 +716,9 @@ void uiTouch(int x, int y) {
       break;
     case SCR_ALL: case SCR_CHECK: case SCR_GRAPH:
       if (back) go(SCR_MENU);
+      else if (app.screen == SCR_GRAPH && hit(x, y, 196, 208, 120, 30)) go(SCR_O2MAP);
       break;
+    case SCR_O2MAP: o2mapTouch(x, y); break;
     case SCR_DTC:
       if (back) { go(SCR_MENU); break; }
       if (hit(x, y, 206, 28, 110, 26)) { app.dtcPast = !app.dtcPast; app.dtcCount = -2; app.dtcMsg[0] = 0; }

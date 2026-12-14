@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 #define BRAND_NAME "อู่ช่างวัตร ฟรีดอม"
-#define FW_VERSION "0.16.4"
+#define FW_VERSION "0.17.0"
 
 #ifndef PANEL_NAME
 #define PANEL_NAME "SIM"
@@ -81,15 +81,28 @@ enum Screen { SCR_GAUGE, SCR_MENU, SCR_ALL, SCR_CHECK, SCR_DTC, SCR_STATS, SCR_G
               SCR_ECU, SCR_ECU_INFO, SCR_ECU_PAGE, SCR_ECU_OP,   // SCR_ECU* = ECU TOOL (screens_ecu.cpp)
               SCR_SDFW,                                          // firmware picker (SD card)
               SCR_CALIB,                                         // touch calibration
-              SCR_TIMER };                                       // GPS timer / trips (screens_gauge2.cpp)
+              SCR_TIMER,                                         // GPS timer / trips (screens_gauge2.cpp)
+              SCR_O2MAP };                                       // RPM x TPS O2 table (screens_o2map.cpp)
 enum Link { LINK_DEMO, LINK_OK, LINK_WAKING, LINK_NONE };
 
 #define HIST_LEN 150
+
+// RPM x TPS table of the stock (narrowband) O2 sensor voltage, screens_o2map.cpp
+#define O2_ROWS 10
+#define O2_COLS 9
+struct O2Map {
+  uint32_t sumMv[O2_ROWS * O2_COLS] = {};
+  uint16_t cnt[O2_ROWS * O2_COLS] = {};
+  uint32_t total = 0;
+  bool     rec = true, follow = true;
+  int8_t   curR = -1, curC = -1;   // cell the engine is in now (-1 = none)
+};
 
 struct App {
   Screen   screen = SCR_GAUGE;
   bool     needFull = true;
   EcuData  ecu;
+  O2Map    o2;
   Settings set;
   Stats    stats;
   GpsData  gps;
@@ -184,6 +197,13 @@ void uiDrawFull();          // redraw the whole current screen
 void uiUpdate();            // refresh live values on the current screen
 void uiTouch(int x, int y); // handle a tap
 void uiColorTest();
+
+// O2 table (screens_o2map.cpp)
+void o2mapFeed();        // call after every live-data read
+void o2mapClear();
+void o2mapDrawFull();
+void o2mapUpdate();
+void o2mapTouch(int x, int y);
 
 // ECU TOOL screens (screens_ecu.cpp)
 void ecuDrawFull();
