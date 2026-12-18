@@ -218,7 +218,6 @@ void gauge2Full() {
   for (int r = 0; r < 3; r++)
     for (int c = 0; c < 9; c++)
       if ((r + c) & 1) tft.fillRect(262 + c * 6 - r * 3, 152 + r * 6, 5, 5, RGB(200, 205, 215));
-  tft.drawLine(244, 172, 316, 146, K_GLOW2);
 
   drawDial();
   drawHeader2();
